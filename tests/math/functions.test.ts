@@ -10,6 +10,7 @@ import {
   getAnchorPoint,
   getFunctionMeta,
   getWitnessPoints,
+  parseNumericOrPi,
   snapToPiQuarter,
   snapToStep,
 } from '@/math';
@@ -119,5 +120,16 @@ describe('witness points and number helpers', () => {
     expect(rows[0].transformedXLabel).toBe('π/2');
     expect(rows[1].transformedXLabel).toBe('π');
     expect(rows[2].transformedXLabel).toBe('3π/2');
+  });
+
+  it('parses numeric and pi-multiple expressions safely', () => {
+    expect(parseNumericOrPi('pi/2')).toBeCloseTo(Math.PI / 2, 6);
+    expect(parseNumericOrPi('-π')).toBeCloseTo(-Math.PI, 6);
+    expect(parseNumericOrPi('3pi/4')).toBeCloseTo((3 * Math.PI) / 4, 6);
+    expect(parseNumericOrPi('-3*pi/2')).toBeCloseTo((-3 * Math.PI) / 2, 6);
+    expect(parseNumericOrPi('1,5')).toBe(1.5);
+    expect(parseNumericOrPi('abc')).toBeNull();
+    expect(parseNumericOrPi('pi/0')).toBeNull();
+    expect(parseNumericOrPi('')).toBeNull();
   });
 });
