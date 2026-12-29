@@ -1,0 +1,758 @@
+<!DOCTYPE html><html lang="es"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini-laboratorio de Transformaciones de Funciones</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'canvas': '#FFFFFF',
+        'on-canvas': '#0F172A',
+        'surface': '#F8FAFC',
+        'on-surface': '#0F172A',
+        'on-surface-muted': '#475569',
+        'border': '#E2E8F0',
+        'primary': '#0F172A',
+        'on-primary': '#FFFFFF',
+        'param-a': '#E11D48',
+        'param-a-soft': '#FFF1F2',
+        'param-h': '#2563EB',
+        'param-h-soft': '#EFF6FF',
+        'param-k': '#16A34A',
+        'param-k-soft': '#F0FDF4',
+        'grid-line': '#E2E8F0',
+        'axis-line': '#94A3B8',
+        'ghost-curve': '#CBD5E1',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'math': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'math-display': ['36px', { lineHeight: '44px', letterSpacing: '-0.2px', fontWeight: '500' }],
+        'math-display-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'math-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '500' }],
+        'math-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'headline-sm': ['18px', { lineHeight: '24px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,500;0,600;1,400;1,500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #E2E8F0;
+      height: 6px;
+      border-radius: 9999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: currentColor;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 0 0 1px #CBD5E1;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: currentColor;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 0 0 1px #CBD5E1;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="bg-canvas text-on-canvas font-body antialiased">
+  <div class="min-h-[1024px] lg:h-[1024px] lg:overflow-hidden flex flex-col bg-canvas" data-stitch-vh="min-h-[1024px]===min-h-screen|||lg:h-[1024px]===lg:h-screen">
+
+    <!-- Graph-Left Inspector Layout (No Top Nav): Graph on LEFT (7 cols) / Inspector on RIGHT (5 cols) -->
+    <main class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg p-gutter-lg">
+
+      <!-- Left: Large Cartesian Plane -->
+      <section class="lg:col-span-7 bg-canvas border border-border rounded-lg p-gutter-md flex items-center justify-center relative min-h-0">
+        <!-- Subtle Graph Legend -->
+        <div class="absolute top-gutter-md left-gutter-md bg-surface border border-border rounded px-gutter-sm py-gutter-xs flex items-center gap-gutter-md z-10">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="inline-block w-4 border-t-2 border-dashed border-ghost-curve" aria-hidden="true"></span>
+            <span id="legend-base" data-design-text-token="math-md" class="font-math text-math-md text-on-surface-muted italic">f(x)</span>
+          </div>
+          <div id="legend-target" class="flex items-center gap-gutter-xs">
+            <span class="inline-block w-4 border-t-2 border-dashed border-axis-line" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Meta</span>
+          </div>
+          <div class="flex items-center gap-gutter-xs">
+            <span class="inline-block w-4 border-t-2 border-primary" aria-hidden="true"></span>
+            <span data-design-text-token="math-md" class="font-math text-math-md text-on-surface italic">g(x)</span>
+          </div>
+        </div>
+
+        <!-- Ghost Curve Toggle relocated to graph card top-right -->
+        <button id="btn-toggle-ghost" type="button" aria-pressed="true" class="absolute top-gutter-md right-gutter-md z-10 inline-flex items-center justify-center gap-gutter-xs bg-surface text-on-surface border border-border rounded px-gutter-sm py-gutter-xs font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          <span class="inline-block w-3.5 border-t-2 border-dashed border-axis-line" aria-hidden="true"></span>
+          <span data-design-text-token="label-sm">Curva base f(x)</span>
+        </button>
+
+        <svg id="cartesian-plane" viewBox="0 0 600 600" role="img" aria-label="Plano cartesiano de -10 a 10 mostrando f(x) y g(x)" class="w-full h-full max-w-[640px] max-h-[640px] aspect-square select-none">
+          <defs>
+            <clipPath id="plot-clip">
+              <rect x="0" y="0" width="600" height="600"></rect>
+            </clipPath>
+          </defs>
+
+          <!-- Grid & Axes Layer -->
+          <g id="grid-layer"></g>
+
+          <!-- Curves Layer -->
+          <g clip-path="url(#plot-clip)">
+            <path id="ghost-curve" fill="none" stroke="#CBD5E1" stroke-width="2" stroke-dasharray="6 5"></path>
+            <path id="target-curve" fill="none" stroke="#94A3B8" stroke-width="2.5" stroke-dasharray="4 4"></path>
+            <path id="transformed-curve" fill="none" stroke="#0F172A" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"></path>
+          </g>
+
+          <!-- Anchor Dot & Coordinate Tooltip Layer -->
+          <g id="vertex-layer">
+            <circle id="vertex-ring" cx="300" cy="300" r="9" fill="#0F172A" fill-opacity="0.1"></circle>
+            <circle id="vertex-dot" cx="300" cy="300" r="4.5" fill="#0F172A" stroke="#FFFFFF" stroke-width="1.5"></circle>
+            <g id="vertex-tooltip" transform="translate(312, 284)">
+              <rect x="0" y="0" width="76" height="26" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"></rect>
+              <text id="vertex-tooltip-text" x="38" y="17" text-anchor="middle" fill="#0F172A" font-family="Source Code Pro, monospace" font-size="12" font-weight="600">(0, 0)</text>
+            </g>
+          </g>
+        </svg>
+      </section>
+
+      <!-- Right: Mode Switcher + Focal Equation + Controls + Domain/Range -->
+      <aside class="lg:col-span-5 flex flex-col gap-gutter-md min-h-0">
+        <!-- Mode Switcher (Explorar / Desafío) -->
+        <div id="mode-tablist" role="tablist" aria-label="Modo de laboratorio" class="grid grid-cols-2 bg-surface border border-border rounded-md p-0.5 gap-0.5 shrink-0">
+          <button role="tab" type="button" data-mode="explore" aria-selected="false" tabindex="-1" class="mode-tab text-on-surface-muted hover:text-on-surface border border-transparent rounded px-gutter-sm py-1.5 font-label text-label-sm text-center transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <span data-design-text-token="label-sm">Explorar</span>
+          </button>
+          <button role="tab" type="button" data-mode="challenge" aria-selected="true" tabindex="0" class="mode-tab bg-canvas text-on-surface border border-border rounded px-gutter-sm py-1.5 font-label text-label-sm font-medium text-center transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+            <span data-design-text-token="label-sm">Desafío</span>
+          </button>
+        </div>
+
+        <!-- 1. Compact Live Equation Strip -->
+        <div class="bg-surface border border-border rounded-md px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm shrink-0">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Ecuación</span>
+          <div id="live-equation" data-design-text-token="math-lg" class="font-math text-math-lg text-on-surface">
+            <span class="italic">g</span>(<span class="italic">x</span>) = <span class="bg-param-a-soft border-b-2 border-param-a px-1 rounded-sm text-on-surface font-semibold">1</span>(<span class="italic">x</span>)² <span class="bg-param-k-soft border-b-2 border-param-k px-1 rounded-sm text-on-surface font-semibold">+ 0</span>
+          </div>
+        </div>
+
+        <!-- 2. Control Panel Container -->
+        <div class="flex-1 bg-surface border border-border rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md min-h-0">
+          <!-- Challenge Mode Bar: Level Selector + Ver pista -->
+          <section id="challenge-panel" aria-label="Selector de nivel" class="flex flex-col gap-gutter-sm pb-gutter-sm border-b border-border shrink-0">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <div id="level-tablist" role="tablist" aria-label="Nivel de desafío" class="inline-flex items-center bg-canvas border border-border rounded-md p-0.5 gap-0.5">
+                <button role="tab" type="button" data-level="0" aria-selected="true" tabindex="0" class="level-tab bg-surface text-on-surface border border-border rounded px-gutter-sm py-1 font-label text-label-sm font-medium transition-colors duration-state-change ease-state-change">Nivel 1</button>
+                <button role="tab" type="button" data-level="1" aria-selected="false" tabindex="-1" class="level-tab text-on-surface-muted hover:text-on-surface border border-transparent rounded px-gutter-sm py-1 font-label text-label-sm transition-colors duration-state-change ease-state-change">Nivel 2</button>
+                <button role="tab" type="button" data-level="2" aria-selected="false" tabindex="-1" class="level-tab text-on-surface-muted hover:text-on-surface border border-transparent rounded px-gutter-sm py-1 font-label text-label-sm transition-colors duration-state-change ease-state-change">Nivel 3</button>
+              </div>
+
+              <div class="flex items-center gap-gutter-sm">
+                <span id="challenge-status" data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Iguala la curva Meta</span>
+                <button id="btn-hint" type="button" aria-expanded="false" class="inline-flex items-center justify-center gap-gutter-xs bg-canvas text-on-surface border border-border rounded px-gutter-sm py-1 font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                  <span class="material-symbols-outlined text-label-md" aria-hidden="true">lightbulb</span>
+                  <span data-design-text-token="label-sm">Ver pista</span>
+                </button>
+              </div>
+            </div>
+            <p id="hint-box" hidden data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface bg-canvas border border-border rounded px-gutter-sm py-gutter-xs">
+              Pista: El vértice está en (2, 3) y la parábola abre hacia abajo (a &lt; 0).
+            </p>
+          </section>
+
+          <!-- Base Function Selector -->
+          <section aria-labelledby="heading-base-fn" class="flex flex-col gap-gutter-sm">
+            <h2 id="heading-base-fn" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">
+              Función base
+            </h2>
+
+            <!-- COMPONENT: tabs-horizontal -->
+            <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+              <div id="base-fn-tablist" role="tablist" aria-label="Función base" class="grid grid-cols-5 bg-canvas border border-border rounded-md p-gutter-xs gap-gutter-xs">
+                <button role="tab" type="button" data-fn="quad" aria-selected="true" tabindex="0" class="fn-tab bg-surface text-on-surface border border-border rounded py-gutter-xs px-gutter-xs font-math text-math-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                  <span data-design-text-token="math-md">x²</span>
+                </button>
+                <button role="tab" type="button" data-fn="abs" aria-selected="false" tabindex="-1" class="fn-tab text-on-surface-muted hover:text-on-surface border border-transparent rounded py-gutter-xs px-gutter-xs font-math text-math-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                  <span data-design-text-token="math-md">|x|</span>
+                </button>
+                <button role="tab" type="button" data-fn="sqrt" aria-selected="false" tabindex="-1" class="fn-tab text-on-surface-muted hover:text-on-surface border border-transparent rounded py-gutter-xs px-gutter-xs font-math text-math-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                  <span data-design-text-token="math-md">√x</span>
+                </button>
+                <button role="tab" type="button" data-fn="exp" aria-selected="false" tabindex="-1" class="fn-tab text-on-surface-muted hover:text-on-surface border border-transparent rounded py-gutter-xs px-gutter-xs font-math text-math-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                  <span data-design-text-token="math-md">2ˣ</span>
+                </button>
+                <button role="tab" type="button" data-fn="sin" aria-selected="false" tabindex="-1" class="fn-tab text-on-surface-muted hover:text-on-surface border border-transparent rounded py-gutter-xs px-gutter-xs font-math text-math-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+                  <span data-design-text-token="math-md">sin(x)</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Parameters Section -->
+          <section aria-labelledby="heading-params" class="flex flex-col gap-gutter-md pt-gutter-sm border-t border-border">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <h2 id="heading-params" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">
+                Parámetros
+              </h2>
+
+              <!-- COMPONENT: button-secondary -->
+              <button id="btn-reset" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-gutter-xs bg-canvas text-on-surface border border-border rounded px-gutter-sm py-1 font-label text-label-sm transition-colors duration-state-change ease-state-change hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                <span class="material-symbols-outlined text-label-md" aria-hidden="true">restart_alt</span>
+                <span data-design-text-token="label-sm">Reiniciar (a=1, h=0, k=0)</span>
+              </button>
+            </div>
+
+            <!-- Slider a -->
+            <!-- COMPONENT: slider-continuous -->
+            <label data-component-id="slider-continuous" data-component-type="slider" data-component-variant="continuous" class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface flex items-center gap-gutter-xs">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-param-a shrink-0" aria-hidden="true"></span>
+                  <span>a (Escala / Reflexión)</span>
+                </span>
+                <span id="val-a" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface bg-canvas border border-border px-gutter-sm py-gutter-xs rounded-sm tabular-nums">1.0</span>
+              </div>
+              <input id="slider-a" type="range" min="-4" max="4" value="1.0" step="0.1" class="w-full text-param-a accent-param-a focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-param-a">
+            </label>
+
+            <!-- Slider h -->
+            <!-- COMPONENT: slider-continuous-h -->
+            <label data-component-id="slider-continuous-h" data-component-type="slider" data-component-variant="continuous" class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface flex items-center gap-gutter-xs">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-param-h shrink-0" aria-hidden="true"></span>
+                  <span>h (Desplazamiento horizontal)</span>
+                </span>
+                <span id="val-h" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface bg-canvas border border-border px-gutter-sm py-gutter-xs rounded-sm tabular-nums">0.0</span>
+              </div>
+              <input id="slider-h" type="range" min="-8" max="8" value="0.0" step="0.5" class="w-full text-param-h accent-param-h focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-param-h">
+            </label>
+
+            <!-- Slider k -->
+            <!-- COMPONENT: slider-continuous-k -->
+            <label data-component-id="slider-continuous-k" data-component-type="slider" data-component-variant="continuous" class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface flex items-center gap-gutter-xs">
+                  <span class="inline-block w-2.5 h-2.5 rounded-full bg-param-k shrink-0" aria-hidden="true"></span>
+                  <span>k (Desplazamiento vertical)</span>
+                </span>
+                <span id="val-k" data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface bg-canvas border border-border px-gutter-sm py-gutter-xs rounded-sm tabular-nums">0.0</span>
+              </div>
+              <input id="slider-k" type="range" min="-8" max="8" value="0.0" step="0.5" class="w-full text-param-k accent-param-k focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-param-k">
+            </label>
+          </section>
+
+          <!-- Compact Dominio y Rango Card -->
+          <!-- COMPONENT: card-elevated -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-canvas border border-border rounded-md p-gutter-md text-on-surface">
+            <header class="mb-gutter-sm">
+              <h2 data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Dominio y Rango</h2>
+            </header>
+            <div class="grid grid-cols-2 gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Dominio</span>
+                <span id="domain-readout" data-design-text-token="math-md" class="font-math text-math-md text-on-surface">(-∞, ∞)</span>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-muted">Rango</span>
+                <span id="range-readout" data-design-text-token="math-md" class="font-math text-math-md text-on-surface">
+                  [<span class="bg-param-k-soft border-b-2 border-param-k px-1 rounded-sm text-on-surface">-1</span>, ∞)
+                </span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const levels = [
+        {
+          fn: 'quad',
+          a: -1.0,
+          h: 2.0,
+          k: 3.0,
+          hint: 'Pista: El vértice está en (2, 3) y la parábola abre hacia abajo (a < 0).'
+        },
+        {
+          fn: 'abs',
+          a: 2.0,
+          h: -3.0,
+          k: -2.0,
+          hint: 'Pista: Usa |x|, ubica el vértice en (-3, -2) y duplica la pendiente (a = 2).'
+        },
+        {
+          fn: 'sqrt',
+          a: -1.5,
+          h: -2.0,
+          k: 4.0,
+          hint: 'Pista: Parte en (-2, 4) con √x, reflejada verticalmente (a = -1.5).'
+        }
+      ];
+
+      const state = {
+        fn: 'quad',
+        a: 1.0,
+        h: 0.0,
+        k: 0.0,
+        mode: 'challenge',
+        level: 0
+      };
+
+      const SIZE = 600;
+      const MIN = -10;
+      const MAX = 10;
+      const SCALE = SIZE / (MAX - MIN); // 30px per unit
+
+      function toSvgX(x) { return (x - MIN) * SCALE; }
+      function toSvgY(y) { return (MAX - y) * SCALE; }
+
+      function fmtNum(n) {
+        const rounded = Math.round(n * 10) / 10;
+        return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+      }
+
+      function fmtFixed(n) {
+        return (Math.round(n * 10) / 10).toFixed(1);
+      }
+
+      // Build static Cartesian grid (-10 to 10)
+      const gridLayer = document.getElementById('grid-layer');
+      for (let i = MIN; i <= MAX; i++) {
+        const posX = toSvgX(i);
+        const posY = toSvgY(i);
+        const isOrigin = i === 0;
+
+        // Vertical line
+        const vLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        vLine.setAttribute('x1', posX);
+        vLine.setAttribute('y1', 0);
+        vLine.setAttribute('x2', posX);
+        vLine.setAttribute('y2', SIZE);
+        vLine.setAttribute('stroke', isOrigin ? '#94A3B8' : '#E2E8F0');
+        vLine.setAttribute('stroke-width', isOrigin ? '1.5' : '1');
+        gridLayer.appendChild(vLine);
+
+        // Horizontal line
+        const hLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        hLine.setAttribute('x1', 0);
+        hLine.setAttribute('y1', posY);
+        hLine.setAttribute('x2', SIZE);
+        hLine.setAttribute('y2', posY);
+        hLine.setAttribute('stroke', isOrigin ? '#94A3B8' : '#E2E8F0');
+        hLine.setAttribute('stroke-width', isOrigin ? '1.5' : '1');
+        gridLayer.appendChild(hLine);
+
+        // Axis tick labels every 2 units (excluding 0 and ±10 edges)
+        if (i !== 0 && i % 2 === 0 && Math.abs(i) < 10) {
+          const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          tx.setAttribute('x', posX);
+          tx.setAttribute('y', toSvgY(0) + 15);
+          tx.setAttribute('text-anchor', 'middle');
+          tx.setAttribute('fill', '#475569');
+          tx.setAttribute('font-family', 'Source Code Pro, monospace');
+          tx.setAttribute('font-size', '11');
+          tx.textContent = String(i);
+          gridLayer.appendChild(tx);
+
+          const ty = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          ty.setAttribute('x', toSvgX(0) - 8);
+          ty.setAttribute('y', posY + 4);
+          ty.setAttribute('text-anchor', 'end');
+          ty.setAttribute('fill', '#475569');
+          ty.setAttribute('font-family', 'Source Code Pro, monospace');
+          ty.setAttribute('font-size', '11');
+          ty.textContent = String(i);
+          gridLayer.appendChild(ty);
+        }
+      }
+
+      // Origin 0 label
+      const t0 = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t0.setAttribute('x', toSvgX(0) - 8);
+      t0.setAttribute('y', toSvgY(0) + 15);
+      t0.setAttribute('text-anchor', 'end');
+      t0.setAttribute('fill', '#475569');
+      t0.setAttribute('font-family', 'Source Code Pro, monospace');
+      t0.setAttribute('font-size', '11');
+      t0.textContent = '0';
+      gridLayer.appendChild(t0);
+
+      function evalBase(fn, x) {
+        switch (fn) {
+          case 'quad': return x * x;
+          case 'abs': return Math.abs(x);
+          case 'sqrt': return x >= 0 ? Math.sqrt(x) : NaN;
+          case 'exp': return Math.pow(2, x);
+          case 'sin': return Math.sin(x);
+          default: return x * x;
+        }
+      }
+
+      function buildPath(evalFn) {
+        let d = '';
+        let penDown = false;
+        const step = 0.05;
+        for (let x = MIN; x <= MAX + 0.001; x += step) {
+          const y = evalFn(x);
+          if (Number.isNaN(y) || !Number.isFinite(y) || y < -30 || y > 30) {
+            penDown = false;
+            continue;
+          }
+          const sx = toSvgX(x).toFixed(2);
+          const sy = toSvgY(y).toFixed(2);
+          d += (penDown ? ` L ${sx} ${sy}` : `M ${sx} ${sy}`);
+          penDown = true;
+        }
+        return d;
+      }
+
+      function updateEquation() {
+        const eqEl = document.getElementById('live-equation');
+        const aStr = fmtNum(state.a);
+        const hAbsStr = fmtNum(Math.abs(state.h));
+        const hSign = state.h >= 0 ? '-' : '+';
+        const kAbsStr = fmtNum(Math.abs(state.k));
+        const kSign = state.k >= 0 ? '+' : '-';
+
+        const aHtml = `<span class="bg-param-a-soft border-b-2 border-param-a px-1 rounded-sm text-on-surface font-semibold">${aStr}</span>`;
+        const innerX = state.h === 0
+          ? `<span class="italic">x</span>`
+          : `<span class="italic">x</span> ${hSign} <span class="bg-param-h-soft border-b-2 border-param-h px-1 rounded-sm text-on-surface font-semibold">${hAbsStr}</span>`;
+        const kHtml = `<span class="bg-param-k-soft border-b-2 border-param-k px-1 rounded-sm text-on-surface font-semibold">${kSign} ${kAbsStr}</span>`;
+
+        let core = '';
+        if (state.fn === 'quad') {
+          core = `${aHtml}(${innerX})² ${kHtml}`;
+        } else if (state.fn === 'abs') {
+          core = `${aHtml}|${innerX}| ${kHtml}`;
+        } else if (state.fn === 'sqrt') {
+          core = `${aHtml}√(${innerX}) ${kHtml}`;
+        } else if (state.fn === 'exp') {
+          core = `${aHtml} · 2<sup>(${innerX})</sup> ${kHtml}`;
+        } else if (state.fn === 'sin') {
+          core = `${aHtml} sin(${innerX}) ${kHtml}`;
+        }
+
+        eqEl.innerHTML = `<span class="italic">g</span>(<span class="italic">x</span>) = ${core}`;
+      }
+
+      function updateDomainRange() {
+        const domEl = document.getElementById('domain-readout');
+        const ranEl = document.getElementById('range-readout');
+        const hStr = fmtNum(state.h);
+        const kStr = fmtNum(state.k);
+        const kBadge = `<span class="bg-param-k-soft border-b-2 border-param-k px-1 rounded-sm text-on-surface">${kStr}</span>`;
+        const hBadge = `<span class="bg-param-h-soft border-b-2 border-param-h px-1 rounded-sm text-on-surface">${hStr}</span>`;
+
+        if (state.fn === 'quad' || state.fn === 'abs') {
+          domEl.textContent = '(-∞, ∞)';
+          if (state.a > 0) {
+            ranEl.innerHTML = `[${kBadge}, ∞)`;
+          } else if (state.a < 0) {
+            ranEl.innerHTML = `(-∞, ${kBadge}]`;
+          } else {
+            ranEl.innerHTML = `{${kBadge}}`;
+          }
+        } else if (state.fn === 'sqrt') {
+          domEl.innerHTML = `[${hBadge}, ∞)`;
+          if (state.a > 0) {
+            ranEl.innerHTML = `[${kBadge}, ∞)`;
+          } else if (state.a < 0) {
+            ranEl.innerHTML = `(-∞, ${kBadge}]`;
+          } else {
+            ranEl.innerHTML = `{${kBadge}}`;
+          }
+        } else if (state.fn === 'exp') {
+          domEl.textContent = '(-∞, ∞)';
+          if (state.a > 0) {
+            ranEl.innerHTML = `(${kBadge}, ∞)`;
+          } else if (state.a < 0) {
+            ranEl.innerHTML = `(-∞, ${kBadge})`;
+          } else {
+            ranEl.innerHTML = `{${kBadge}}`;
+          }
+        } else if (state.fn === 'sin') {
+          domEl.textContent = '(-∞, ∞)';
+          const minY = fmtNum(state.k - Math.abs(state.a));
+          const maxY = fmtNum(state.k + Math.abs(state.a));
+          ranEl.textContent = `[${minY}, ${maxY}]`;
+        }
+      }
+
+      function updateChallengeStatus() {
+        const statusEl = document.getElementById('challenge-status');
+        const t = levels[state.level];
+        const matched = (
+          state.fn === t.fn &&
+          Math.abs(state.a - t.a) < 0.05 &&
+          Math.abs(state.h - t.h) < 0.05 &&
+          Math.abs(state.k - t.k) < 0.05
+        );
+        if (matched) {
+          statusEl.textContent = '¡Objetivo logrado!';
+          statusEl.className = 'font-label text-label-sm font-medium bg-param-k-soft border-b-2 border-param-k px-1.5 py-0.5 rounded-sm text-on-surface';
+        } else {
+          statusEl.textContent = 'Iguala la curva Meta';
+          statusEl.className = 'font-label text-label-sm text-on-surface-muted';
+        }
+      }
+
+      function render() {
+        document.getElementById('val-a').textContent = fmtFixed(state.a);
+        document.getElementById('val-h').textContent = fmtFixed(state.h);
+        document.getElementById('val-k').textContent = fmtFixed(state.k);
+
+        document.getElementById('ghost-curve').setAttribute('d', buildPath((x) => evalBase(state.fn, x)));
+        document.getElementById('transformed-curve').setAttribute('d', buildPath((x) => state.a * evalBase(state.fn, x - state.h) + state.k));
+
+        const targetCurve = document.getElementById('target-curve');
+        if (state.mode === 'challenge') {
+          const t = levels[state.level];
+          targetCurve.removeAttribute('hidden');
+          targetCurve.setAttribute('d', buildPath((x) => t.a * evalBase(t.fn, x - t.h) + t.k));
+          updateChallengeStatus();
+        } else {
+          targetCurve.setAttribute('hidden', '');
+        }
+
+        // Anchor point (h, k) for quad/abs/sqrt/sin, or (h, a+k) for exp
+        const anchorX = state.h;
+        const anchorY = state.fn === 'exp' ? state.a + state.k : state.k;
+        const sx = toSvgX(anchorX);
+        const sy = toSvgY(anchorY);
+
+        const vertexLayer = document.getElementById('vertex-layer');
+        if (sx >= 0 && sx <= SIZE && sy >= 0 && sy <= SIZE) {
+          vertexLayer.removeAttribute('hidden');
+          document.getElementById('vertex-ring').setAttribute('cx', sx);
+          document.getElementById('vertex-ring').setAttribute('cy', sy);
+          document.getElementById('vertex-dot').setAttribute('cx', sx);
+          document.getElementById('vertex-dot').setAttribute('cy', sy);
+
+          const labelText = `(${fmtNum(anchorX)}, ${fmtNum(anchorY)})`;
+          document.getElementById('vertex-tooltip-text').textContent = labelText;
+
+          const tx = sx + 12 > SIZE - 90 ? sx - 90 : sx + 12;
+          const ty = sy - 14 < 8 ? sy + 12 : sy - 14;
+          document.getElementById('vertex-tooltip').setAttribute('transform', `translate(${tx}, ${ty})`);
+        } else {
+          vertexLayer.setAttribute('hidden', '');
+        }
+
+        updateEquation();
+        updateDomainRange();
+      }
+
+      // Bind sliders
+      const sliderA = document.getElementById('slider-a');
+      const sliderH = document.getElementById('slider-h');
+      const sliderK = document.getElementById('slider-k');
+
+      sliderA.addEventListener('input', (e) => { state.a = parseFloat(e.target.value); render(); });
+      sliderH.addEventListener('input', (e) => { state.h = parseFloat(e.target.value); render(); });
+      sliderK.addEventListener('input', (e) => { state.k = parseFloat(e.target.value); render(); });
+
+      // Bind base function tabs
+      const tabs = document.querySelectorAll('.fn-tab');
+      function setActiveFnTab(fnKey) {
+        tabs.forEach((t) => {
+          const isMatch = t.getAttribute('data-fn') === fnKey;
+          t.setAttribute('aria-selected', String(isMatch));
+          t.setAttribute('tabindex', isMatch ? '0' : '-1');
+          if (isMatch) {
+            t.classList.add('bg-surface', 'text-on-surface', 'border-border');
+            t.classList.remove('text-on-surface-muted', 'border-transparent');
+          } else {
+            t.classList.remove('bg-surface', 'text-on-surface', 'border-border');
+            t.classList.add('text-on-surface-muted', 'border-transparent');
+          }
+        });
+        state.fn = fnKey;
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          setActiveFnTab(tab.getAttribute('data-fn'));
+          render();
+        });
+      });
+
+      // Bind reset button
+      function resetParams() {
+        state.a = 1.0;
+        state.h = 0.0;
+        state.k = 0.0;
+        sliderA.value = '1.0';
+        sliderH.value = '0.0';
+        sliderK.value = '0.0';
+      }
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        resetParams();
+        render();
+      });
+
+      // Bind ghost curve toggle
+      const btnToggleGhost = document.getElementById('btn-toggle-ghost');
+      const ghostCurve = document.getElementById('ghost-curve');
+      btnToggleGhost.addEventListener('click', () => {
+        const isPressed = btnToggleGhost.getAttribute('aria-pressed') === 'true';
+        const nextPressed = !isPressed;
+        btnToggleGhost.setAttribute('aria-pressed', String(nextPressed));
+        if (nextPressed) {
+          ghostCurve.removeAttribute('hidden');
+          btnToggleGhost.classList.remove('text-on-surface-muted');
+          btnToggleGhost.classList.add('text-on-surface');
+        } else {
+          ghostCurve.setAttribute('hidden', '');
+          btnToggleGhost.classList.remove('text-on-surface');
+          btnToggleGhost.classList.add('text-on-surface-muted');
+        }
+      });
+
+      // Bind challenge mode & level tabs & hint toggle
+      const modeTabs = document.querySelectorAll('.mode-tab');
+      const challengePanel = document.getElementById('challenge-panel');
+      const legendTarget = document.getElementById('legend-target');
+      const levelTabs = document.querySelectorAll('.level-tab');
+      const btnHint = document.getElementById('btn-hint');
+      const hintBox = document.getElementById('hint-box');
+
+      function applyLevel(idx) {
+        state.level = idx;
+        const t = levels[idx];
+        levelTabs.forEach((lt) => {
+          const isSel = parseInt(lt.getAttribute('data-level'), 10) === idx;
+          lt.setAttribute('aria-selected', String(isSel));
+          lt.setAttribute('tabindex', isSel ? '0' : '-1');
+          if (isSel) {
+            lt.classList.add('bg-surface', 'text-on-surface', 'border-border', 'font-medium');
+            lt.classList.remove('text-on-surface-muted', 'border-transparent');
+          } else {
+            lt.classList.remove('bg-surface', 'text-on-surface', 'border-border', 'font-medium');
+            lt.classList.add('text-on-surface-muted', 'border-transparent');
+          }
+        });
+        hintBox.textContent = t.hint;
+        hintBox.setAttribute('hidden', '');
+        btnHint.setAttribute('aria-expanded', 'false');
+        setActiveFnTab(t.fn);
+        resetParams();
+        render();
+      }
+
+      modeTabs.forEach((mt) => {
+        mt.addEventListener('click', () => {
+          const nextMode = mt.getAttribute('data-mode');
+          state.mode = nextMode;
+          modeTabs.forEach((tab) => {
+            const isSel = tab.getAttribute('data-mode') === nextMode;
+            tab.setAttribute('aria-selected', String(isSel));
+            tab.setAttribute('tabindex', isSel ? '0' : '-1');
+            if (isSel) {
+              tab.classList.add('bg-canvas', 'text-on-surface', 'border-border', 'font-medium');
+              tab.classList.remove('text-on-surface-muted', 'border-transparent');
+            } else {
+              tab.classList.remove('bg-canvas', 'text-on-surface', 'border-border', 'font-medium');
+              tab.classList.add('text-on-surface-muted', 'border-transparent');
+            }
+          });
+          if (nextMode === 'challenge') {
+            challengePanel.removeAttribute('hidden');
+            legendTarget.removeAttribute('hidden');
+            applyLevel(state.level);
+          } else {
+            challengePanel.setAttribute('hidden', '');
+            legendTarget.setAttribute('hidden', '');
+            render();
+          }
+        });
+      });
+
+      levelTabs.forEach((lt) => {
+        lt.addEventListener('click', () => {
+          applyLevel(parseInt(lt.getAttribute('data-level'), 10));
+        });
+      });
+
+      btnHint.addEventListener('click', () => {
+        const isExpanded = btnHint.getAttribute('aria-expanded') === 'true';
+        const nextExpanded = !isExpanded;
+        btnHint.setAttribute('aria-expanded', String(nextExpanded));
+        if (nextExpanded) {
+          hintBox.removeAttribute('hidden');
+        } else {
+          hintBox.setAttribute('hidden', '');
+        }
+      });
+
+      render();
+    })();
+  </script>
+
+
+</body></html>
