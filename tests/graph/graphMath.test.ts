@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   anchorPositionToHK,
   computeGridSteps,
+  computePiGridSteps,
   createPlotTransform,
   formatCoordPair,
   generateTicks,
@@ -91,5 +92,27 @@ describe('graphMath', () => {
   it('formats coordinate pairs cleanly', () => {
     expect(formatCoordPair(-0, 2.5)).toBe('(0, 2.5)');
     expect(formatCoordPair(-3.25, 4)).toBe('(-3.25, 4)');
+  });
+
+  it('computes pi-multiple grid steps and snaps dragged x to pi/4 when enabled', () => {
+    expect(computePiGridSteps(30).majorStep).toBeCloseTo(Math.PI, 6);
+    expect(computePiGridSteps(40).majorStep).toBeCloseTo(Math.PI / 2, 6);
+    expect(computePiGridSteps(70).majorStep).toBeCloseTo(Math.PI / 4, 6);
+    expect(computePiGridSteps(12).majorStep).toBeCloseTo(2 * Math.PI, 6);
+
+    const snapped = anchorPositionToHK(
+      'sin',
+      DEFAULT_PARAMS,
+      1.6,
+      1.2,
+      0.5,
+      -2 * Math.PI,
+      2 * Math.PI,
+      -8,
+      8,
+      true,
+    );
+    expect(snapped.h).toBeCloseTo(Math.PI / 2, 6);
+    expect(snapped.k).toBe(1);
   });
 });

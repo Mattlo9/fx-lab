@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   DEFAULT_PARAMS,
+  PI_QUARTER,
   clamp,
   cleanZero,
   type BaseFnId,
@@ -23,6 +24,12 @@ export const PARAM_BOUNDS: Record<ParamKey, { min: number; max: number; step: nu
   b: { min: -4, max: 4, step: 0.25 },
   h: { min: -8, max: 8, step: 0.5 },
   k: { min: -8, max: 8, step: 0.5 },
+};
+
+export const PI_H_BOUNDS = {
+  min: -2 * Math.PI,
+  max: 2 * Math.PI,
+  step: PI_QUARTER,
 };
 
 const MIN_VIEWPORT_SPAN = 2;
@@ -55,6 +62,10 @@ export interface LabStateController {
   fn: BaseFnId;
   params: TransformParams;
   showGhost: boolean;
+  colorCoded: boolean;
+  piAxisEnabled: boolean;
+  isPiMode: boolean;
+  hoveredWitnessIndex: number | null;
   theme: ThemeMode;
   viewport: Viewport;
   viewportRevision: number;
@@ -63,18 +74,24 @@ export interface LabStateController {
   setFn: (fn: BaseFnId) => void;
   setParam: (key: ParamKey, value: number) => void;
   setParamsPartial: (patch: Partial<TransformParams>) => void;
+  setHoveredWitnessIndex: (index: number | null) => void;
   resetParams: () => void;
   resetViewport: () => void;
   zoomViewport: (factor: number, focalPoint?: Point2D) => void;
   panViewport: (dxMath: number, dyMath: number) => void;
   toggleGhost: () => void;
+  toggleColorCoded: () => void;
+  togglePiAxis: () => void;
   toggleTheme: () => void;
 }
 
 export function useLabState(): LabStateController {
-  const [fn, setFn] = useState<BaseFnId>('quad');
+  const [fn, setFnState] = useState<BaseFnId>('quad');
   const [params, setParams] = useState<TransformParams>(DEFAULT_PARAMS);
   const [showGhost, setShowGhost] = useState<boolean>(true);
+  const [colorCoded, setColorCoded] = useState<boolean>(true);
+  const [piAxisEnabled, setPiAxisEnabled] = useState<boolean>(true);
+  const [hoveredWitnessIndex, setHoveredWitnessIndex] = useState<number | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT);
   const [viewportRevision, setViewportRevision] = useState<number>(0);
@@ -92,6 +109,11 @@ export function useLabState(): LabStateController {
       // Ignore storage failures in restricted contexts
     }
   }, [theme]);
+
+  const setFn = useCallback((nextFn: BaseFnId) => {
+    setFnState(nextFn);
+    setHoveredWitnessIndex(null);
+  }, []);
 
   const setParam = useCallback((key: ParamKey, value: number) => {
     if (!Number.isFinite(value)) return;
@@ -170,6 +192,14 @@ export function useLabState(): LabStateController {
     setShowGhost((prev) => !prev);
   }, []);
 
+  const toggleColorCoded = useCallback(() => {
+    setColorCoded((prev) => !prev);
+  }, []);
+
+  const togglePiAxis = useCallback(() => {
+    setPiAxisEnabled((prev) => !prev);
+  }, []);
+
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
@@ -200,6 +230,10 @@ export function useLabState(): LabStateController {
     fn,
     params,
     showGhost,
+    colorCoded,
+    piAxisEnabled,
+    isPiMode: fn === 'sin' && piAxisEnabled,
+    hoveredWitnessIndex,
     theme,
     viewport,
     viewportRevision,
@@ -208,11 +242,14 @@ export function useLabState(): LabStateController {
     setFn,
     setParam,
     setParamsPartial,
+    setHoveredWitnessIndex,
     resetParams,
     resetViewport,
     zoomViewport,
     panViewport,
     toggleGhost,
+    toggleColorCoded,
+    togglePiAxis,
     toggleTheme,
   };
 }

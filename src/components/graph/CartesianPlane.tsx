@@ -4,19 +4,23 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   DEFAULT_PARAMS,
+  PI_QUARTER,
   cleanZero,
   evaluateTransformed,
   formatNumber,
+  formatPiPlain,
   isZero,
   sampleFunction,
   type BaseFnId,
   type Point2D,
   type TransformParams,
   type Viewport,
+  type WitnessPointRow,
 } from '@/math';
 import {
   anchorPositionToHK,
   computeGridSteps,
+  computePiGridSteps,
   createPlotTransform,
   formatCoordPair,
   generateTicks,
@@ -27,6 +31,11 @@ export interface CartesianPlaneProps {
   fn: BaseFnId;
   params: TransformParams;
   showGhost: boolean;
+  colorCoded: boolean;
+  piMode: boolean;
+  isSinFn: boolean;
+  witnessRows: WitnessPointRow[];
+  hoveredWitnessIndex: number | null;
   viewport: Viewport;
   isAtDefaultViewport: boolean;
   onDragAnchor: (h: number, k: number) => void;
@@ -34,6 +43,7 @@ export interface CartesianPlaneProps {
   onPan: (dxMath: number, dyMath: number) => void;
   onResetViewport: () => void;
   onToggleGhost: () => void;
+  onTogglePiAxis: () => void;
 }
 
 interface HoverInfo {
@@ -45,6 +55,11 @@ export const CartesianPlane = memo(function CartesianPlane({
   fn,
   params,
   showGhost,
+  colorCoded,
+  piMode,
+  isSinFn,
+  witnessRows,
+  hoveredWitnessIndex,
   viewport,
   isAtDefaultViewport,
   onDragAnchor,
@@ -52,6 +67,7 @@ export const CartesianPlane = memo(function CartesianPlane({
   onPan,
   onResetViewport,
   onToggleGhost,
+  onTogglePiAxis,
 }: CartesianPlaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -95,7 +111,6 @@ export const CartesianPlane = memo(function CartesianPlane({
   );
   transformRef.current = transform;
 
-  // Non-passive wheel zoom centered on cursor
   useEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
@@ -120,26 +135,51 @@ export const CartesianPlane = memo(function CartesianPlane({
     return () => svg.removeEventListener('wheel', handleWheel);
   }, [onZoom]);
 
-  const { minorStep, majorStep } = useMemo(
+  const yGridSteps = useMemo(
     () => computeGridSteps(transform.pixelsPerUnit),
     [transform.pixelsPerUnit],
   );
 
+  const xGridSteps = useMemo(
+    () => (piMode ? computePiGridSteps(transform.pixelsPerUnit) : yGridSteps),
+    [piMode, transform.pixelsPerUnit, yGridSteps],
+  );
+
   const minorXTicks = useMemo(
-    () => generateTicks(transform.visibleViewport.xMin, transform.visibleViewport.xMax, minorStep),
-    [transform.visibleViewport.xMin, transform.visibleViewport.xMax, minorStep],
+    () =>
+      generateTicks(
+        transform.visibleViewport.xMin,
+        transform.visibleViewport.xMax,
+        xGridSteps.minorStep,
+      ),
+    [transform.visibleViewport.xMin, transform.visibleViewport.xMax, xGridSteps.minorStep],
   );
   const minorYTicks = useMemo(
-    () => generateTicks(transform.visibleViewport.yMin, transform.visibleViewport.yMax, minorStep),
-    [transform.visibleViewport.yMin, transform.visibleViewport.yMax, minorStep],
+    () =>
+      generateTicks(
+        transform.visibleViewport.yMin,
+        transform.visibleViewport.yMax,
+        yGridSteps.minorStep,
+      ),
+    [transform.visibleViewport.yMin, transform.visibleViewport.yMax, yGridSteps.minorStep],
   );
   const majorXTicks = useMemo(
-    () => generateTicks(transform.visibleViewport.xMin, transform.visibleViewport.xMax, majorStep),
-    [transform.visibleViewport.xMin, transform.visibleViewport.xMax, majorStep],
+    () =>
+      generateTicks(
+        transform.visibleViewport.xMin,
+        transform.visibleViewport.xMax,
+        xGridSteps.majorStep,
+      ),
+    [transform.visibleViewport.xMin, transform.visibleViewport.xMax, xGridSteps.majorStep],
   );
   const majorYTicks = useMemo(
-    () => generateTicks(transform.visibleViewport.yMin, transform.visibleViewport.yMax, majorStep),
-    [transform.visibleViewport.yMin, transform.visibleViewport.yMax, majorStep],
+    () =>
+      generateTicks(
+        transform.visibleViewport.yMin,
+        transform.visibleViewport.yMax,
+        yGridSteps.majorStep,
+      ),
+    [transform.visibleViewport.yMin, transform.visibleViewport.yMax, yGridSteps.majorStep],
   );
 
   const ghostSample = useMemo(() => {
@@ -175,14 +215,11 @@ export const CartesianPlane = memo(function CartesianPlane({
     };
   }, []);
 
-  const handleAnchorPointerDown = useCallback(
-    (event: React.PointerEvent<SVGGElement>) => {
-      event.stopPropagation();
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-      setIsDraggingAnchor(true);
-    },
-    [],
-  );
+  const handleAnchorPointerDown = useCallback((event: React.PointerEvent<SVGGElement>) => {
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    setIsDraggingAnchor(true);
+  }, []);
 
   const handleAnchorPointerMove = useCallback(
     (event: React.PointerEvent<SVGGElement>) => {
@@ -191,10 +228,13 @@ export const CartesianPlane = memo(function CartesianPlane({
       const pt = getPointerMathPoint(event.clientX, event.clientY);
       if (!pt) return;
       const step = event.shiftKey ? 0.1 : 0.5;
-      const next = anchorPositionToHK(fn, params, pt.x, pt.y, step);
+      const snapPi = piMode && !event.shiftKey;
+      const minH = snapPi ? -2 * Math.PI : -8;
+      const maxH = snapPi ? 2 * Math.PI : 8;
+      const next = anchorPositionToHK(fn, params, pt.x, pt.y, step, minH, maxH, -8, 8, snapPi);
       onDragAnchor(next.h, next.k);
     },
-    [isDraggingAnchor, getPointerMathPoint, fn, params, onDragAnchor],
+    [isDraggingAnchor, getPointerMathPoint, fn, params, piMode, onDragAnchor],
   );
 
   const handleAnchorPointerUp = useCallback(
@@ -212,21 +252,36 @@ export const CartesianPlane = memo(function CartesianPlane({
   const handleAnchorKeyDown = useCallback(
     (event: React.KeyboardEvent<SVGGElement>) => {
       if (!anchor) return;
-      const step = event.shiftKey ? 0.1 : 0.5;
+      const stepY = event.shiftKey ? 0.1 : 0.5;
+      const snapPi = piMode && !event.shiftKey;
+      const stepX = snapPi ? PI_QUARTER : stepY;
       let dx = 0;
       let dy = 0;
 
-      if (event.key === 'ArrowLeft') dx = -step;
-      else if (event.key === 'ArrowRight') dx = step;
-      else if (event.key === 'ArrowUp') dy = step;
-      else if (event.key === 'ArrowDown') dy = -step;
+      if (event.key === 'ArrowLeft') dx = -stepX;
+      else if (event.key === 'ArrowRight') dx = stepX;
+      else if (event.key === 'ArrowUp') dy = stepY;
+      else if (event.key === 'ArrowDown') dy = -stepY;
       else return;
 
       event.preventDefault();
-      const next = anchorPositionToHK(fn, params, anchor.x + dx, anchor.y + dy, step);
+      const minH = snapPi ? -2 * Math.PI : -8;
+      const maxH = snapPi ? 2 * Math.PI : 8;
+      const next = anchorPositionToHK(
+        fn,
+        params,
+        anchor.x + dx,
+        anchor.y + dy,
+        stepY,
+        minH,
+        maxH,
+        -8,
+        8,
+        snapPi,
+      );
       onDragAnchor(next.h, next.k);
     },
-    [anchor, fn, params, onDragAnchor],
+    [anchor, fn, params, piMode, onDragAnchor],
   );
 
   const handleSvgPointerDown = useCallback(
@@ -293,6 +348,7 @@ export const CartesianPlane = memo(function CartesianPlane({
   const xLabelBaselineY = Math.min(Math.max(originPxY + 16, 18), transform.height - 10);
   const yLabelAnchorX = Math.min(Math.max(originPxX - 8, 28), transform.width - 10);
 
+  // Anchor coordinates & color coding
   const anchorPx = anchor
     ? { x: transform.mathToPxX(anchor.x), y: transform.mathToPxY(anchor.y) }
     : null;
@@ -303,7 +359,14 @@ export const CartesianPlane = memo(function CartesianPlane({
     anchorPx.y >= -12 &&
     anchorPx.y <= transform.height + 12;
 
-  const anchorCoordText = anchor ? formatCoordPair(anchor.x, anchor.y) : '';
+  const anchorXText = anchor ? (piMode ? formatPiPlain(anchor.x) : formatNumber(anchor.x)) : '';
+  const anchorYText = anchor ? formatNumber(anchor.y) : '';
+  const anchorCoordText = anchor ? `(${anchorXText}, ${anchorYText})` : '';
+  const anchorXIsH = !(fn === 'log2' && !isZero(params.a));
+  const anchorYIsK = !(fn === 'exp' && !isZero(params.a));
+  const anchorColorX = colorCoded && anchorXIsH ? 'var(--param-h)' : 'var(--ink-primary)';
+  const anchorColorY = colorCoded && anchorYIsK ? 'var(--param-k)' : 'var(--ink-primary)';
+
   const tooltipWidth = Math.max(66, anchorCoordText.length * 7.6 + 16);
   const tooltipHeight = 24;
   const tooltipPos = anchorPx
@@ -319,7 +382,12 @@ export const CartesianPlane = memo(function CartesianPlane({
       }
     : null;
 
-  const hasAsymptotes = transformedSample.asymptotes.length > 0;
+  const hasVerticalAsymptote = transformedSample.asymptotes.some((a) => a.axis === 'x');
+  const hasHorizontalAsymptote = transformedSample.asymptotes.some((a) => a.axis === 'y');
+
+  // Witness point highlight overlay
+  const activeWitness =
+    hoveredWitnessIndex !== null ? witnessRows[hoveredWitnessIndex] ?? null : null;
 
   return (
     <section
@@ -341,19 +409,45 @@ export const CartesianPlane = memo(function CartesianPlane({
           <span className="inline-block w-4 border-t-2 border-ink" aria-hidden="true" />
           <span className="caption-3 text-ink font-mono">g(x)</span>
         </div>
-        {hasAsymptotes && (
+        {hasVerticalAsymptote && (
           <div className="flex items-center gap-1.5">
             <span
-              className="inline-block w-4 border-t-2 border-dashed border-param-k"
+              className={`inline-block w-4 border-t-2 border-dashed ${
+                colorCoded ? 'border-param-h' : 'border-axis-line'
+              }`}
               aria-hidden="true"
             />
-            <span className="caption-4 text-ink-muted">Asíntota</span>
+            <span className="caption-4 text-ink-muted font-mono">x = h</span>
+          </div>
+        )}
+        {hasHorizontalAsymptote && (
+          <div className="flex items-center gap-1.5">
+            <span
+              className={`inline-block w-4 border-t-2 border-dashed ${
+                colorCoded ? 'border-param-k' : 'border-axis-line'
+              }`}
+              aria-hidden="true"
+            />
+            <span className="caption-4 text-ink-muted font-mono">y = k</span>
           </div>
         )}
       </div>
 
-      {/* Top-Right Ghost Toggle */}
-      <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
+      {/* Top-Right Toggles */}
+      <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+        {isSinFn && (
+          <Button
+            type="button"
+            variant={piMode ? 'primary' : 'secondary'}
+            size="sm"
+            aria-pressed={piMode}
+            data-testid="toggle-pi-axis"
+            onClick={onTogglePiAxis}
+          >
+            <span>Eje π</span>
+          </Button>
+        )}
+
         <Button
           type="button"
           variant="secondary"
@@ -363,7 +457,8 @@ export const CartesianPlane = memo(function CartesianPlane({
           className={showGhost ? 'text-ink' : 'text-ink-muted'}
         >
           {showGhost ? <Eye size={14} aria-hidden="true" /> : <EyeSlash size={14} aria-hidden="true" />}
-          <span>Curva base f(x)</span>
+          <span className="hidden sm:inline">Curva base f(x)</span>
+          <span className="sm:hidden">f(x)</span>
         </Button>
       </div>
 
@@ -448,7 +543,7 @@ export const CartesianPlane = memo(function CartesianPlane({
             {majorXTicks.map((x) => {
               if (isZero(x)) return null;
               const px = transform.mathToPxX(x);
-              if (px < 18 || px > transform.width - 18) return null;
+              if (px < 20 || px > transform.width - 20) return null;
               return (
                 <text
                   key={`tx-${x}`}
@@ -463,7 +558,7 @@ export const CartesianPlane = memo(function CartesianPlane({
                   fontSize="11"
                   fontWeight="500"
                 >
-                  {formatNumber(x)}
+                  {piMode ? formatPiPlain(x) : formatNumber(x)}
                 </text>
               );
             })}
@@ -512,10 +607,15 @@ export const CartesianPlane = memo(function CartesianPlane({
               )}
           </g>
 
-          {/* Clipped Curves & Asymptotes Layer */}
+          {/* Clipped Curves, Asymptotes & Witness Highlights */}
           <g clipPath="url(#fx-plot-clip)">
             {transformedSample.asymptotes.map((asym) => {
-              const strokeColor = asym.param === 'h' ? 'var(--param-h)' : 'var(--param-k)';
+              const strokeColor = colorCoded
+                ? asym.param === 'h'
+                  ? 'var(--param-h)'
+                  : 'var(--param-k)'
+                : 'var(--axis-line)';
+
               if (asym.axis === 'y') {
                 const py = transform.mathToPxY(asym.value);
                 if (py < -4 || py > transform.height + 4) return null;
@@ -551,6 +651,7 @@ export const CartesianPlane = memo(function CartesianPlane({
               }
               const px = transform.mathToPxX(asym.value);
               if (px < -4 || px > transform.width + 4) return null;
+              const alignEnd = px > transform.width - 76;
               return (
                 <g key={`asym-x-${asym.value}`} data-testid="asymptote-x">
                   <line
@@ -564,9 +665,9 @@ export const CartesianPlane = memo(function CartesianPlane({
                     strokeOpacity={0.85}
                   />
                   <text
-                    x={px + 8}
+                    x={alignEnd ? px - 8 : px + 8}
                     y={62}
-                    textAnchor="start"
+                    textAnchor={alignEnd ? 'end' : 'start'}
                     fill={strokeColor}
                     stroke="var(--bg-canvas)"
                     strokeWidth={3.5}
@@ -630,6 +731,134 @@ export const CartesianPlane = memo(function CartesianPlane({
               />
             ))}
 
+            {/* Highlighted witness point from interactive table */}
+            {activeWitness && (() => {
+              const bx = transform.mathToPxX(activeWitness.base.x);
+              const by = transform.mathToPxY(activeWitness.base.y);
+              const baseLabel = `(${activeWitness.baseXLabel}, ${activeWitness.baseYLabel})`;
+              const accent = colorCoded ? 'var(--param-h)' : 'var(--ink-primary)';
+
+              if (!activeWitness.transformed) {
+                return (
+                  <g data-testid="witness-highlight" className="pointer-events-none">
+                    <circle
+                      cx={bx}
+                      cy={by}
+                      r={4.5}
+                      fill="var(--bg-canvas)"
+                      stroke="var(--axis-line)"
+                      strokeWidth={2}
+                    />
+                  </g>
+                );
+              }
+
+              const tx = transform.mathToPxX(activeWitness.transformed.x);
+              const ty = transform.mathToPxY(activeWitness.transformed.y);
+              const transLabel = `(${activeWitness.transformedXLabel}, ${activeWitness.transformedYLabel})`;
+              const pillW = Math.max(58, transLabel.length * 7.2 + 14);
+              const pillH = 22;
+              const candidates = [
+                { x: tx + 12, y: ty - pillH - 8 },
+                { x: tx - 12 - pillW, y: ty - pillH - 8 },
+                { x: tx + 12, y: ty + 10 },
+                { x: tx - 12 - pillW, y: ty + 10 },
+              ];
+              const overlapsAnchor = (cx: number, cy: number) => {
+                if (!tooltipPos) return false;
+                return (
+                  cx < tooltipPos.x + tooltipWidth + 4 &&
+                  cx + pillW + 4 > tooltipPos.x &&
+                  cy < tooltipPos.y + tooltipHeight + 4 &&
+                  cy + pillH + 4 > tooltipPos.y
+                );
+              };
+              const inBounds = (cx: number, cy: number) =>
+                cx >= 8 &&
+                cx + pillW <= transform.width - 8 &&
+                cy >= 48 &&
+                cy + pillH <= transform.height - 44;
+
+              const chosen =
+                candidates.find((c) => inBounds(c.x, c.y) && !overlapsAnchor(c.x, c.y)) ??
+                candidates.find((c) => inBounds(c.x, c.y)) ?? {
+                  x: Math.min(Math.max(8, tx + 12), transform.width - pillW - 8),
+                  y: Math.min(Math.max(48, ty - pillH - 8), transform.height - pillH - 44),
+                };
+              const pillX = chosen.x;
+              const pillY = chosen.y;
+
+              return (
+                <g data-testid="witness-highlight" className="pointer-events-none">
+                  <line
+                    x1={bx}
+                    y1={by}
+                    x2={tx}
+                    y2={ty}
+                    stroke={accent}
+                    strokeWidth={1.5}
+                    strokeDasharray="4 3"
+                    strokeOpacity={0.7}
+                  />
+                  <circle
+                    cx={bx}
+                    cy={by}
+                    r={4.5}
+                    fill="var(--bg-canvas)"
+                    stroke="var(--axis-line)"
+                    strokeWidth={2}
+                    strokeDasharray="2 2"
+                  />
+                  <text
+                    x={bx + 8}
+                    y={by - 8}
+                    fill="var(--ink-muted)"
+                    stroke="var(--bg-canvas)"
+                    strokeWidth={3.5}
+                    paintOrder="stroke"
+                    fontFamily="var(--font-mono)"
+                    fontSize="10.5"
+                    fontWeight="500"
+                  >
+                    {baseLabel}
+                  </text>
+                  <circle cx={tx} cy={ty} r={10} fill={accent} fillOpacity={0.18} />
+                  <circle
+                    cx={tx}
+                    cy={ty}
+                    r={5}
+                    fill={accent}
+                    stroke="var(--bg-canvas)"
+                    strokeWidth={1.75}
+                  />
+                  <g transform={`translate(${pillX.toFixed(1)}, ${pillY.toFixed(1)})`}>
+                    <rect
+                      x={0}
+                      y={0}
+                      width={pillW}
+                      height={22}
+                      rx={6}
+                      fill="var(--bg-elevated)"
+                      stroke={accent}
+                      strokeOpacity={0.5}
+                      strokeWidth={1}
+                    />
+                    <text
+                      x={pillW / 2}
+                      y={15}
+                      textAnchor="middle"
+                      fill="var(--ink-primary)"
+                      fontFamily="var(--font-mono)"
+                      fontSize="11"
+                      fontWeight="600"
+                    >
+                      {transLabel}
+                    </text>
+                  </g>
+                </g>
+              );
+            })()}
+
             {hoverInfo?.curvePoint && !isDraggingAnchor && !isPanning && (
               <g className="pointer-events-none">
                 <line
@@ -654,7 +883,7 @@ export const CartesianPlane = memo(function CartesianPlane({
             )}
           </g>
 
-          {/* Direct Draggable Anchor Point + Floating Coordinate Pill */}
+          {/* Direct Draggable Anchor Point + Color-Coded Coordinate Pill */}
           {anchor && anchorPx && anchorInView && tooltipPos && (
             <g
               data-testid="anchor-handle"
@@ -683,14 +912,43 @@ export const CartesianPlane = memo(function CartesianPlane({
                 fillOpacity={isDraggingAnchor ? 0.18 : 0.1}
               />
 
-              <circle
-                cx={anchorPx.x}
-                cy={anchorPx.y}
-                r={isDraggingAnchor ? 5.5 : 4.75}
-                fill={anchor.kind === 'open' ? 'var(--bg-canvas)' : 'var(--ink-primary)'}
-                stroke={anchor.kind === 'open' ? 'var(--ink-primary)' : 'var(--bg-canvas)'}
-                strokeWidth={2}
-              />
+              {anchor.kind === 'center' ? (
+                <g>
+                  <circle
+                    cx={anchorPx.x}
+                    cy={anchorPx.y}
+                    r={6.5}
+                    fill="var(--bg-canvas)"
+                    stroke="var(--ink-primary)"
+                    strokeWidth={2}
+                  />
+                  <line
+                    x1={anchorPx.x - 4}
+                    y1={anchorPx.y}
+                    x2={anchorPx.x + 4}
+                    y2={anchorPx.y}
+                    stroke={colorCoded ? 'var(--param-k)' : 'var(--ink-primary)'}
+                    strokeWidth={1.5}
+                  />
+                  <line
+                    x1={anchorPx.x}
+                    y1={anchorPx.y - 4}
+                    x2={anchorPx.x}
+                    y2={anchorPx.y + 4}
+                    stroke={colorCoded ? 'var(--param-h)' : 'var(--ink-primary)'}
+                    strokeWidth={1.5}
+                  />
+                </g>
+              ) : (
+                <circle
+                  cx={anchorPx.x}
+                  cy={anchorPx.y}
+                  r={isDraggingAnchor ? 5.5 : 4.75}
+                  fill={anchor.kind === 'open' ? 'var(--bg-canvas)' : 'var(--ink-primary)'}
+                  stroke={anchor.kind === 'open' ? 'var(--ink-primary)' : 'var(--bg-canvas)'}
+                  strokeWidth={2}
+                />
+              )}
 
               <g
                 className="pointer-events-none"
@@ -710,12 +968,13 @@ export const CartesianPlane = memo(function CartesianPlane({
                   x={tooltipWidth / 2}
                   y={16}
                   textAnchor="middle"
-                  fill="var(--ink-primary)"
+                  fill="var(--ink-muted)"
                   fontFamily="var(--font-mono)"
                   fontSize="12"
                   fontWeight="600"
                 >
-                  {anchorCoordText}
+                  (<tspan fill={anchorColorX}>{anchorXText}</tspan>,{' '}
+                  <tspan fill={anchorColorY}>{anchorYText}</tspan>)
                 </text>
               </g>
             </g>
@@ -784,16 +1043,23 @@ export const CartesianPlane = memo(function CartesianPlane({
       >
         {isDraggingAnchor && anchor ? (
           <span className="text-ink">
-            {anchor.label}: {formatCoordPair(anchor.x, anchor.y)}
+            {anchor.label}:{' '}
+            {piMode ? `(${anchorXText}, ${anchorYText})` : formatCoordPair(anchor.x, anchor.y)}
           </span>
         ) : hoverInfo?.curvePoint ? (
           <span>
-            x = <span className="text-ink">{formatNumber(hoverInfo.curvePoint.x)}</span>, g(x) ={' '}
-            <span className="text-ink">{formatNumber(hoverInfo.curvePoint.y)}</span>
+            x ={' '}
+            <span className="text-ink">
+              {piMode
+                ? formatPiPlain(hoverInfo.curvePoint.x)
+                : formatNumber(hoverInfo.curvePoint.x)}
+            </span>
+            , g(x) = <span className="text-ink">{formatNumber(hoverInfo.curvePoint.y)}</span>
           </span>
         ) : hoverInfo ? (
           <span>
-            ({formatNumber(hoverInfo.cursor.x)}, {formatNumber(hoverInfo.cursor.y)})
+            ({piMode ? formatPiPlain(hoverInfo.cursor.x) : formatNumber(hoverInfo.cursor.x)},{' '}
+            {formatNumber(hoverInfo.cursor.y)})
           </span>
         ) : (
           <span>Arrastra el punto ancla</span>

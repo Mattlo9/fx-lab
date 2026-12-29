@@ -2,6 +2,7 @@ import {
   cleanZero,
   formatNumber,
   isZero,
+  snapToPiQuarter,
   snapToStep,
   type BaseFnId,
   type Point2D,
@@ -96,6 +97,24 @@ export function computeGridSteps(pixelsPerUnit: number): GridStepSpec {
   return { minorStep, majorStep };
 }
 
+/**
+ * Picks clean π-multiple major/minor X-axis grid spacings from current pixel density.
+ */
+export function computePiGridSteps(pixelsPerUnit: number): GridStepSpec {
+  const safePpu = Math.max(pixelsPerUnit, 1e-3);
+  const candidates = [Math.PI / 4, Math.PI / 2, Math.PI, 2 * Math.PI, 4 * Math.PI];
+  let majorStep = candidates[candidates.length - 1];
+
+  for (const step of candidates) {
+    if (step * safePpu >= 52) {
+      majorStep = step;
+      break;
+    }
+  }
+
+  return { minorStep: majorStep / 2, majorStep };
+}
+
 export function generateTicks(min: number, max: number, step: number): number[] {
   if (step <= 0 || !Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
     return [];
@@ -145,6 +164,7 @@ export function anchorPositionToHK(
   maxH = 8,
   minK = -8,
   maxK = 8,
+  snapXToPi = false,
 ): { h: number; k: number } {
   let rawH = targetX;
   let rawK = targetY;
@@ -156,7 +176,7 @@ export function anchorPositionToHK(
   }
 
   return {
-    h: snapToStep(rawH, step, minH, maxH),
+    h: snapXToPi ? snapToPiQuarter(rawH, minH, maxH) : snapToStep(rawH, step, minH, maxH),
     k: snapToStep(rawK, step, minK, maxK),
   };
 }

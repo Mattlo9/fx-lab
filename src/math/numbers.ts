@@ -113,3 +113,43 @@ export function formatPiPlain(value: number, tolerance = 1e-3): string {
   const numPart = num === 1 ? 'π' : `${num}π`;
   return `${sign}${numPart}/${den}`;
 }
+
+const PI_EXPRESSION_RE = /^([+-]?(?:\d+(?:\.\d+)?)?)\*?pi(?:\/(\d+(?:\.\d+)?))?$/;
+
+export function parseNumericOrPi(raw: string): number | null {
+  const normalized = raw
+    .trim()
+    .toLowerCase()
+    .replace(/,/g, '.')
+    .replace(/π/g, 'pi')
+    .replace(/\s+/g, '');
+
+  if (normalized === '') return null;
+
+  if (!normalized.includes('pi')) {
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? cleanZero(parsed) : null;
+  }
+
+  const match = PI_EXPRESSION_RE.exec(normalized);
+  if (!match) return null;
+
+  const [, coefStr, denStr] = match;
+  let coef: number;
+  if (coefStr === '' || coefStr === '+') {
+    coef = 1;
+  } else if (coefStr === '-') {
+    coef = -1;
+  } else {
+    coef = Number(coefStr);
+  }
+  if (!Number.isFinite(coef)) return null;
+
+  let den = 1;
+  if (denStr !== undefined) {
+    den = Number(denStr);
+    if (!Number.isFinite(den) || den === 0) return null;
+  }
+
+  return cleanZero((coef * Math.PI) / den);
+}

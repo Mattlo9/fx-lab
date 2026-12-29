@@ -12,12 +12,23 @@ export interface ParameterSliderProps {
   max: number;
   step: number;
   accentVar: string;
+  colorCoded?: boolean;
+  formatDisplay?: (value: number) => string;
+  parseDraft?: (raw: string) => number | null;
+  hintTag?: string;
   onChange: (value: number) => void;
 }
 
-function formatBadgeValue(value: number): string {
+function defaultFormatBadge(value: number): string {
   const hasHundredths = Math.abs(value * 10 - Math.round(value * 10)) > 1e-4;
   return formatFixed(value, hasHundredths ? 2 : 1);
+}
+
+function defaultParseDraft(raw: string): number | null {
+  const normalized = raw.trim().replace(',', '.');
+  if (normalized === '') return null;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 export function ParameterSlider({
@@ -30,12 +41,19 @@ export function ParameterSlider({
   max,
   step,
   accentVar,
+  colorCoded = true,
+  formatDisplay = defaultFormatBadge,
+  parseDraft = defaultParseDraft,
+  hintTag,
   onChange,
 }: ParameterSliderProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const effectiveAccent = colorCoded ? accentVar : 'var(--ink-primary)';
+  const displayText = formatDisplay(value);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -45,7 +63,7 @@ export function ParameterSlider({
   }, [isEditing]);
 
   const startEditing = () => {
-    setDraft(formatBadgeValue(value));
+    setDraft(displayText);
     setError(null);
     setIsEditing(true);
   };
@@ -56,13 +74,8 @@ export function ParameterSlider({
   };
 
   const commitDraft = () => {
-    const normalized = draft.trim().replace(',', '.');
-    if (normalized === '') {
-      setError('Ingresa un número válido');
-      return;
-    }
-    const parsed = Number(normalized);
-    if (!Number.isFinite(parsed)) {
+    const parsed = parseDraft(draft);
+    if (parsed === null || !Number.isFinite(parsed)) {
       setError('Ingresa un número válido');
       return;
     }
@@ -85,7 +98,7 @@ export function ParameterSlider({
   const defaultPercent = ((defaultValue - min) / (max - min)) * 100;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -95,18 +108,23 @@ export function ParameterSlider({
         >
           <span
             className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ backgroundColor: accentVar }}
+            style={{ backgroundColor: effectiveAccent }}
             aria-hidden="true"
           />
           <span className="font-mono title-4 text-ink shrink-0">{symbol}</span>
           <span className="caption-4 text-ink-muted truncate">{label}</span>
+          {hintTag && (
+            <span className="hidden sm:inline-flex shrink-0 rounded border border-hairline bg-elevated px-1 py-0 caption-5 text-ink-muted font-mono">
+              {hintTag}
+            </span>
+          )}
         </button>
 
         {isEditing ? (
           <input
             ref={inputRef}
             type="text"
-            inputMode="decimal"
+            inputMode={parseDraft !== defaultParseDraft ? 'text' : 'decimal'}
             value={draft}
             aria-label={`Editar valor de ${symbol}`}
             aria-invalid={error !== null}
@@ -128,17 +146,16 @@ export function ParameterSlider({
             type="button"
             onClick={startEditing}
             data-testid={`param-badge-${paramKey}`}
-            aria-label={`Valor de ${symbol}: ${formatBadgeValue(value)}. Clic para editar.`}
+            aria-label={`Valor de ${symbol}: ${displayText}. Clic para editar.`}
             title="Clic para escribir un valor exacto"
             className="min-w-[54px] rounded-md border border-hairline bg-elevated px-2 py-0.5 text-right font-mono caption-3 tabular-nums text-ink transition-colors duration-200 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink cursor-pointer"
           >
-            {formatBadgeValue(value)}
+            {displayText}
           </button>
         )}
       </div>
 
       <div className="relative">
-        {/* Subtle neutral reference tick mark */}
         <span
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3 w-px bg-axis-line/70 z-0"
@@ -153,7 +170,7 @@ export function ParameterSlider({
             if (isEditing) cancelEditing();
             onChange(next);
           }}
-          accentColor={accentVar}
+          accentColor={effectiveAccent}
           aria-label={`Parámetro ${symbol} (${label})`}
           className="relative z-10"
         />

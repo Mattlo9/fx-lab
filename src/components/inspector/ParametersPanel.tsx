@@ -1,13 +1,20 @@
 import { ArrowCounterClockwise } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import type { ParamKey, TransformParams } from '@/math';
-import { PARAM_BOUNDS } from '@/state/useLabState';
+import {
+  formatPiPlain,
+  parseNumericOrPi,
+  type ParamKey,
+  type TransformParams,
+} from '@/math';
+import { PARAM_BOUNDS, PI_H_BOUNDS } from '@/state/useLabState';
 import { ParameterSlider } from './ParameterSlider';
 
 export interface ParametersPanelProps {
   params: TransformParams;
   isAtDefaultParams: boolean;
+  colorCoded: boolean;
+  piMode: boolean;
   onChangeParam: (key: ParamKey, value: number) => void;
   onReset: () => void;
 }
@@ -15,11 +22,13 @@ export interface ParametersPanelProps {
 export function ParametersPanel({
   params,
   isAtDefaultParams,
+  colorCoded,
+  piMode,
   onChangeParam,
   onReset,
 }: ParametersPanelProps) {
   return (
-    <section aria-labelledby="heading-params" className="flex flex-col gap-3.5">
+    <section aria-labelledby="heading-params" className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <h2 id="heading-params" className="title-4 text-ink">
           Parámetros
@@ -45,7 +54,7 @@ export function ParametersPanel({
         </Tooltip>
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
         <ParameterSlider
           paramKey="a"
           symbol="a"
@@ -56,6 +65,7 @@ export function ParametersPanel({
           max={PARAM_BOUNDS.a.max}
           step={PARAM_BOUNDS.a.step}
           accentVar="var(--param-a)"
+          colorCoded={colorCoded}
           onChange={(next) => onChangeParam('a', next)}
         />
         <ParameterSlider
@@ -64,10 +74,14 @@ export function ParametersPanel({
           label="Desplazamiento horizontal"
           value={params.h}
           defaultValue={0}
-          min={PARAM_BOUNDS.h.min}
-          max={PARAM_BOUNDS.h.max}
-          step={PARAM_BOUNDS.h.step}
+          min={piMode ? PI_H_BOUNDS.min : PARAM_BOUNDS.h.min}
+          max={piMode ? PI_H_BOUNDS.max : PARAM_BOUNDS.h.max}
+          step={piMode ? PI_H_BOUNDS.step : PARAM_BOUNDS.h.step}
           accentVar="var(--param-h)"
+          colorCoded={colorCoded}
+          formatDisplay={piMode ? formatPiPlain : undefined}
+          parseDraft={piMode ? parseNumericOrPi : undefined}
+          hintTag={piMode ? 'paso π/4' : undefined}
           onChange={(next) => onChangeParam('h', next)}
         />
         <ParameterSlider
@@ -80,6 +94,7 @@ export function ParametersPanel({
           max={PARAM_BOUNDS.k.max}
           step={PARAM_BOUNDS.k.step}
           accentVar="var(--param-k)"
+          colorCoded={colorCoded}
           onChange={(next) => onChangeParam('k', next)}
         />
       </div>
