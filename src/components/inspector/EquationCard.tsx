@@ -5,6 +5,7 @@ import { MathKatex } from '@/components/ui/MathKatex';
 import {
   PARAM_COLORS_DARK,
   PARAM_COLORS_LIGHT,
+  describeTransformations,
   formatEquationLatex,
   type BaseFnId,
   type ThemeMode,
@@ -37,6 +38,7 @@ export function EquationCard({
     colors,
     piMode,
   });
+  const description = describeTransformations(fn, params, { piMode });
 
   useEffect(() => {
     return () => {
@@ -68,7 +70,7 @@ export function EquationCard({
     <section
       aria-label="Ecuación viva"
       data-testid="equation-card"
-      className="rounded-xl border border-hairline bg-surface p-3 flex flex-col gap-2 shrink-0"
+      className="rounded-xl border border-hairline bg-surface p-2.5 flex flex-col gap-1.5 shrink-0"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="caption-3 text-ink-muted">Ecuación</span>
@@ -110,7 +112,7 @@ export function EquationCard({
         </div>
       </div>
 
-      <div className="rounded-lg border border-hairline bg-elevated px-3.5 py-2.5 min-h-[56px] flex items-center justify-center overflow-x-auto">
+      <div className="rounded-lg border border-hairline bg-elevated px-3.5 py-2 min-h-[48px] flex items-center justify-center overflow-x-auto">
         <MathKatex
           latex={equationLatex}
           displayMode
@@ -118,6 +120,13 @@ export function EquationCard({
           className="text-xl sm:text-2xl text-ink"
         />
       </div>
+
+      <p
+        data-testid="natural-language-summary"
+        className="caption-5 text-ink-muted text-center px-1 leading-snug"
+      >
+        {description}
+      </p>
     </section>
   );
 }

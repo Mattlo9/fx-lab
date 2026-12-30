@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  buildShareUrl,
+  parseLabUrlParams,
+  serializeLabUrlParams,
+  type UrlLabSnapshot,
+} from '@/lib/urlState';
+import {
   DEFAULT_PARAMS,
   PI_QUARTER,
   clamp,
@@ -58,6 +64,11 @@ function readInitialTheme(): ThemeMode {
   return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 }
 
+function readInitialUrlSnapshot(): Partial<UrlLabSnapshot> {
+  if (typeof window === 'undefined') return {};
+  return parseLabUrlParams(window.location.search);
+}
+
 export interface LabStateController {
   fn: BaseFnId;
   params: TransformParams;
@@ -65,6 +76,8 @@ export interface LabStateController {
   colorCoded: boolean;
   piAxisEnabled: boolean;
   isPiMode: boolean;
+  showSteps: boolean;
+  advancedMode: boolean;
   hoveredWitnessIndex: number | null;
   theme: ThemeMode;
   viewport: Viewport;
@@ -82,15 +95,22 @@ export interface LabStateController {
   toggleGhost: () => void;
   toggleColorCoded: () => void;
   togglePiAxis: () => void;
+  toggleSteps: () => void;
+  toggleAdvancedMode: () => void;
   toggleTheme: () => void;
+  getShareUrl: () => string;
 }
 
 export function useLabState(): LabStateController {
-  const [fn, setFnState] = useState<BaseFnId>('quad');
-  const [params, setParams] = useState<TransformParams>(DEFAULT_PARAMS);
-  const [showGhost, setShowGhost] = useState<boolean>(true);
-  const [colorCoded, setColorCoded] = useState<boolean>(true);
-  const [piAxisEnabled, setPiAxisEnabled] = useState<boolean>(true);
+  const [initialUrl] = useState<Partial<UrlLabSnapshot>>(readInitialUrlSnapshot);
+
+  const [fn, setFnState] = useState<BaseFnId>(initialUrl.fn ?? 'quad');
+  const [params, setParams] = useState<TransformParams>(initialUrl.params ?? DEFAULT_PARAMS);
+  const [showGhost, setShowGhost] = useState<boolean>(initialUrl.showGhost ?? true);
+  const [colorCoded, setColorCoded] = useState<boolean>(initialUrl.colorCoded ?? true);
+  const [piAxisEnabled, setPiAxisEnabled] = useState<boolean>(initialUrl.piAxisEnabled ?? true);
+  const [showSteps, setShowSteps] = useState<boolean>(initialUrl.showSteps ?? false);
+  const [advancedMode, setAdvancedMode] = useState<boolean>(initialUrl.advancedMode ?? false);
   const [hoveredWitnessIndex, setHoveredWitnessIndex] = useState<number | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT);
@@ -109,6 +129,20 @@ export function useLabState(): LabStateController {
       // Ignore storage failures in restricted contexts
     }
   }, [theme]);
+
+  // Silent URL synchronization for shareable links
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.history?.replaceState) return;
+    const query = serializeLabUrlParams(
+      { fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode },
+      { alwaysIncludeCore: false },
+    );
+    const nextUrl = `${window.location.pathname}${query}${window.location.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode]);
 
   const setFn = useCallback((nextFn: BaseFnId) => {
     setFnState(nextFn);
@@ -200,9 +234,38 @@ export function useLabState(): LabStateController {
     setPiAxisEnabled((prev) => !prev);
   }, []);
 
+  const toggleSteps = useCallback(() => {
+    setShowSteps((prev) => !prev);
+  }, []);
+
+  const toggleAdvancedMode = useCallback(() => {
+    setAdvancedMode((prev) => {
+      const next = !prev;
+      if (!next) {
+        // Restore neutral b = 1 when leaving advanced mode
+        setParams((current) => (current.b === 1 ? current : { ...current, b: 1 }));
+      }
+      return next;
+    });
+  }, []);
+
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   }, []);
+
+  const getShareUrl = useCallback(
+    () =>
+      buildShareUrl({
+        fn,
+        params,
+        showGhost,
+        colorCoded,
+        piAxisEnabled,
+        showSteps,
+        advancedMode,
+      }),
+    [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode],
+  );
 
   // Keyboard shortcut: press R (outside inputs) to reset parameters and center plane
   useEffect(() => {
@@ -233,6 +296,8 @@ export function useLabState(): LabStateController {
     colorCoded,
     piAxisEnabled,
     isPiMode: fn === 'sin' && piAxisEnabled,
+    showSteps,
+    advancedMode,
     hoveredWitnessIndex,
     theme,
     viewport,
@@ -250,6 +315,9 @@ export function useLabState(): LabStateController {
     toggleGhost,
     toggleColorCoded,
     togglePiAxis,
+    toggleSteps,
+    toggleAdvancedMode,
     toggleTheme,
+    getShareUrl,
   };
 }

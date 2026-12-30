@@ -1,5 +1,7 @@
 import { ArrowCounterClockwise } from '@phosphor-icons/react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   formatPiPlain,
@@ -15,7 +17,9 @@ export interface ParametersPanelProps {
   isAtDefaultParams: boolean;
   colorCoded: boolean;
   piMode: boolean;
+  advancedMode: boolean;
   onChangeParam: (key: ParamKey, value: number) => void;
+  onToggleAdvancedMode: () => void;
   onReset: () => void;
 }
 
@@ -24,11 +28,13 @@ export function ParametersPanel({
   isAtDefaultParams,
   colorCoded,
   piMode,
+  advancedMode,
   onChangeParam,
+  onToggleAdvancedMode,
   onReset,
 }: ParametersPanelProps) {
   return (
-    <section aria-labelledby="heading-params" className="flex flex-col gap-2.5">
+    <section aria-labelledby="heading-params" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <h2 id="heading-params" className="title-4 text-ink">
           Parámetros
@@ -49,12 +55,12 @@ export function ParametersPanel({
             </Button>
           </TooltipTrigger>
           <TooltipContent side="left">
-            Restablecer a=1, h=0, k=0 y centrar plano (R)
+            Restablecer parámetros y centrar plano (R)
           </TooltipContent>
         </Tooltip>
       </div>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2">
         <ParameterSlider
           paramKey="a"
           symbol="a"
@@ -68,6 +74,23 @@ export function ParametersPanel({
           colorCoded={colorCoded}
           onChange={(next) => onChangeParam('a', next)}
         />
+
+        {advancedMode && (
+          <ParameterSlider
+            paramKey="b"
+            symbol="b"
+            label="Escala y reflexión horizontal"
+            value={params.b}
+            defaultValue={1}
+            min={PARAM_BOUNDS.b.min}
+            max={PARAM_BOUNDS.b.max}
+            step={PARAM_BOUNDS.b.step}
+            accentVar="var(--param-b)"
+            colorCoded={colorCoded}
+            onChange={(next) => onChangeParam('b', next)}
+          />
+        )}
+
         <ParameterSlider
           paramKey="h"
           symbol="h"
@@ -84,6 +107,7 @@ export function ParametersPanel({
           hintTag={piMode ? 'paso π/4' : undefined}
           onChange={(next) => onChangeParam('h', next)}
         />
+
         <ParameterSlider
           paramKey="k"
           symbol="k"
@@ -96,6 +120,22 @@ export function ParametersPanel({
           accentVar="var(--param-k)"
           colorCoded={colorCoded}
           onChange={(next) => onChangeParam('k', next)}
+        />
+      </div>
+
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-hairline">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="caption-4 text-ink-muted">Modo avanzado</span>
+          <Badge variant="b" className="px-1.5 py-0 font-mono">
+            b
+          </Badge>
+        </div>
+
+        <Switch
+          checked={advancedMode}
+          onCheckedChange={onToggleAdvancedMode}
+          data-testid="toggle-advanced-mode"
+          aria-label="Activar modo avanzado con parámetro b"
         />
       </div>
     </section>
