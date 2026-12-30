@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { ChallengePanel } from '@/components/challenge/ChallengePanel';
 import { CartesianPlane } from '@/components/graph/CartesianPlane';
@@ -7,6 +7,13 @@ import { EquationCard } from '@/components/inspector/EquationCard';
 import { FunctionSelector } from '@/components/inspector/FunctionSelector';
 import { ParametersPanel } from '@/components/inspector/ParametersPanel';
 import { WitnessPointsTable } from '@/components/inspector/WitnessPointsTable';
+import { NavVariantSwitcher } from '@/components/layout/NavVariantSwitcher';
+import {
+  readInitialNavVariant,
+  readNavVariantFromHash,
+  saveNavVariant,
+  type NavVariantId,
+} from '@/components/layout/navVariants';
 import { TopBar } from '@/components/layout/TopBar';
 import { exportGraphAsPng, exportGraphAsSvg } from '@/lib/exportGraph';
 import {
@@ -20,6 +27,24 @@ import { useLabState } from '@/state/useLabState';
 export default function App() {
   const lab = useLabState();
   const plotSvgRef = useRef<SVGSVGElement | null>(null);
+  const [navVariant, setNavVariant] = useState<NavVariantId>(readInitialNavVariant);
+
+  const handleSelectNavVariant = useCallback((next: NavVariantId) => {
+    setNavVariant(next);
+    saveNavVariant(next);
+  }, []);
+
+  useEffect(() => {
+    const handleHashChange = () => {
+      const fromHash = readNavVariantFromHash(window.location.hash);
+      if (fromHash) {
+        setNavVariant(fromHash);
+        saveNavVariant(fromHash);
+      }
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
 
   const handleDragAnchor = useCallback(
     (h: number, k: number) => {
@@ -97,8 +122,16 @@ export default function App() {
         </a>
 
         <TopBar
+          variant={navVariant}
           mode={lab.mode}
           theme={lab.theme}
+          fn={lab.fn}
+          params={lab.params}
+          colorCoded={lab.colorCoded}
+          piMode={lab.isPiMode}
+          advancedMode={lab.advancedMode}
+          challengeLevel={lab.challengeLevel}
+          challengeStreak={lab.challengeProgress.streak}
           onSelectMode={lab.setMode}
           onToggleTheme={lab.toggleTheme}
           onCopyShareUrl={handleCopyShareUrl}
@@ -207,6 +240,8 @@ export default function App() {
             </div>
           </aside>
         </main>
+
+        <NavVariantSwitcher value={navVariant} onChange={handleSelectNavVariant} />
       </div>
     </TooltipProvider>
   );
