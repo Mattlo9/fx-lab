@@ -3,13 +3,12 @@ import {
   FileImage,
   FileSvg,
   Flame,
-  Function as FunctionIcon,
   Link as LinkIcon,
   Moon,
   Sun,
 } from '@phosphor-icons/react';
 import { PopoverContent } from '@/components/ui/popover';
-import type { BaseFnId, ChallengeLevel, ThemeMode, TransformParams } from '@/math';
+import type { BaseFnId, ChallengeLevel, ThemeMode } from '@/math';
 import type { LabMode } from '@/state/useLabState';
 import type { TopBarActionsController } from './useTopBarActions';
 
@@ -22,21 +21,6 @@ export const FN_MONO_LABELS: Record<BaseFnId, string> = {
   inv: '1/x',
   log2: 'log₂(x)',
 };
-
-export interface TopBarVariantProps {
-  mode: LabMode;
-  theme: ThemeMode;
-  fn: BaseFnId;
-  params: TransformParams;
-  colorCoded: boolean;
-  piMode: boolean;
-  advancedMode: boolean;
-  challengeLevel: ChallengeLevel;
-  challengeStreak: number;
-  onSelectMode: (mode: LabMode) => void;
-  onToggleTheme: () => void;
-  actions: TopBarActionsController;
-}
 
 export interface ExportMenuContentProps {
   exportFeedback: string | null;
@@ -208,11 +192,11 @@ export function MobileNavDrawer({
     >
       <div className="flex flex-col gap-6">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="h-8 w-8 rounded-lg bg-ink text-canvas flex items-center justify-center shrink-0">
-              <FunctionIcon size={16} weight="bold" aria-hidden="true" />
-            </div>
-            <span className="title-4 text-ink tracking-tight">fx lab</span>
+          <div
+            aria-label="fx lab"
+            className="h-8 w-8 rounded-lg bg-ink text-canvas flex items-center justify-center font-mono caption-3 shrink-0 select-none"
+          >
+            f(x)
           </div>
 
           <MobileMenuToggle open={true} controlsId={id} onClick={onClose} />
