@@ -1,10 +1,11 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Crosshair, Eye, EyeSlash, Minus, Plus } from '@phosphor-icons/react';
+import { Crosshair, Eye, EyeSlash, Minus, Plus, Stack } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   DEFAULT_PARAMS,
   PI_QUARTER,
+  buildConstructionLayers,
   cleanZero,
   evaluateTransformed,
   formatNumber,
@@ -34,16 +35,19 @@ export interface CartesianPlaneProps {
   colorCoded: boolean;
   piMode: boolean;
   isSinFn: boolean;
+  showSteps: boolean;
   witnessRows: WitnessPointRow[];
   hoveredWitnessIndex: number | null;
   viewport: Viewport;
   isAtDefaultViewport: boolean;
+  svgRefExternal?: React.RefObject<SVGSVGElement | null>;
   onDragAnchor: (h: number, k: number) => void;
   onZoom: (factor: number, focalPoint?: Point2D) => void;
   onPan: (dxMath: number, dyMath: number) => void;
   onResetViewport: () => void;
   onToggleGhost: () => void;
   onTogglePiAxis: () => void;
+  onToggleSteps: () => void;
 }
 
 interface HoverInfo {
@@ -58,19 +62,32 @@ export const CartesianPlane = memo(function CartesianPlane({
   colorCoded,
   piMode,
   isSinFn,
+  showSteps,
   witnessRows,
   hoveredWitnessIndex,
   viewport,
   isAtDefaultViewport,
+  svgRefExternal,
   onDragAnchor,
   onZoom,
   onPan,
   onResetViewport,
   onToggleGhost,
   onTogglePiAxis,
+  onToggleSteps,
 }: CartesianPlaneProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+
+  const setSvgRefs = useCallback(
+    (node: SVGSVGElement | null) => {
+      svgRef.current = node;
+      if (svgRefExternal) {
+        svgRefExternal.current = node;
+      }
+    },
+    [svgRefExternal],
+  );
 
   const [size, setSize] = useState<{ width: number; height: number }>({
     width: 640,
@@ -192,6 +209,11 @@ export const CartesianPlane = memo(function CartesianPlane({
     [fn, params, transform.visibleViewport],
   );
 
+  const constructionLayers = useMemo(() => {
+    if (!showSteps) return null;
+    return buildConstructionLayers(fn, params, transform.visibleViewport, 300);
+  }, [showSteps, fn, params, transform.visibleViewport]);
+
   const ghostPath = useMemo(
     () => (ghostSample ? segmentsToSvgPath(ghostSample.segments, transform) : ''),
     [ghostSample, transform],
@@ -201,6 +223,16 @@ export const CartesianPlane = memo(function CartesianPlane({
     () => segmentsToSvgPath(transformedSample.segments, transform),
     [transformedSample.segments, transform],
   );
+
+  const stepPaths = useMemo(() => {
+    if (!constructionLayers) return [];
+    return constructionLayers.steps.map((step) => ({
+      id: step.id,
+      label: step.label,
+      colorVar: colorCoded ? step.colorVar : 'var(--axis-line)',
+      d: segmentsToSvgPath(step.sampled.segments, transform),
+    }));
+  }, [constructionLayers, colorCoded, transform]);
 
   const anchor = transformedSample.anchor;
 
@@ -348,7 +380,6 @@ export const CartesianPlane = memo(function CartesianPlane({
   const xLabelBaselineY = Math.min(Math.max(originPxY + 16, 18), transform.height - 10);
   const yLabelAnchorX = Math.min(Math.max(originPxX - 8, 28), transform.width - 10);
 
-  // Anchor coordinates & color coding
   const anchorPx = anchor
     ? { x: transform.mathToPxX(anchor.x), y: transform.mathToPxY(anchor.y) }
     : null;
@@ -385,7 +416,6 @@ export const CartesianPlane = memo(function CartesianPlane({
   const hasVerticalAsymptote = transformedSample.asymptotes.some((a) => a.axis === 'x');
   const hasHorizontalAsymptote = transformedSample.asymptotes.some((a) => a.axis === 'y');
 
-  // Witness point highlight overlay
   const activeWitness =
     hoveredWitnessIndex !== null ? witnessRows[hoveredWitnessIndex] ?? null : null;
 
@@ -395,7 +425,7 @@ export const CartesianPlane = memo(function CartesianPlane({
       className="relative flex flex-col aspect-square sm:aspect-auto min-h-[340px] sm:min-h-[420px] lg:min-h-0 h-full w-full rounded-xl border border-hairline bg-canvas overflow-hidden"
     >
       {/* Top-Left Legend */}
-      <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-hairline bg-surface/95 px-2.5 py-1.5 backdrop-blur-xs">
+      <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap items-center gap-x-3 gap-y-1 max-w-[55%] rounded-lg border border-hairline bg-surface/95 px-2.5 py-1.5 backdrop-blur-xs">
         {showGhost && (
           <div className="flex items-center gap-1.5">
             <span
@@ -431,10 +461,33 @@ export const CartesianPlane = memo(function CartesianPlane({
             <span className="caption-4 text-ink-muted font-mono">y = k</span>
           </div>
         )}
+        {stepPaths.map((step) => (
+          <div key={`leg-${step.id}`} className="flex items-center gap-1.5">
+            <span
+              className="inline-block w-3.5 border-t-2 border-dashed opacity-75"
+              style={{ borderColor: step.colorVar }}
+              aria-hidden="true"
+            />
+            <span className="caption-5 text-ink-muted">{step.label}</span>
+          </div>
+        ))}
       </div>
 
       {/* Top-Right Toggles */}
       <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5">
+        <Button
+          type="button"
+          variant={showSteps ? 'primary' : 'secondary'}
+          size="sm"
+          aria-pressed={showSteps}
+          data-testid="toggle-steps"
+          onClick={onToggleSteps}
+          className="h-8 px-2 caption-4"
+        >
+          <Stack size={14} aria-hidden="true" />
+          <span className="hidden sm:inline">Pasos</span>
+        </Button>
+
         {isSinFn && (
           <Button
             type="button"
@@ -443,6 +496,7 @@ export const CartesianPlane = memo(function CartesianPlane({
             aria-pressed={piMode}
             data-testid="toggle-pi-axis"
             onClick={onTogglePiAxis}
+            className="h-8 px-2 caption-4"
           >
             <span>Eje π</span>
           </Button>
@@ -454,18 +508,18 @@ export const CartesianPlane = memo(function CartesianPlane({
           size="sm"
           aria-pressed={showGhost}
           onClick={onToggleGhost}
-          className={showGhost ? 'text-ink' : 'text-ink-muted'}
+          className={`h-8 px-2 caption-4 ${showGhost ? 'text-ink' : 'text-ink-muted'}`}
         >
           {showGhost ? <Eye size={14} aria-hidden="true" /> : <EyeSlash size={14} aria-hidden="true" />}
-          <span className="hidden sm:inline">Curva base f(x)</span>
-          <span className="sm:hidden">f(x)</span>
+          <span className="hidden md:inline">Curva base f(x)</span>
+          <span className="md:hidden">f(x)</span>
         </Button>
       </div>
 
       {/* Interactive SVG Canvas */}
       <div ref={containerRef} className="relative flex-1 min-h-0 w-full">
         <svg
-          ref={svgRef}
+          ref={setSvgRefs}
           width={transform.width}
           height={transform.height}
           viewBox={`0 0 ${transform.width} ${transform.height}`}
@@ -484,6 +538,17 @@ export const CartesianPlane = memo(function CartesianPlane({
             <clipPath id="fx-plot-clip">
               <rect x="0" y="0" width={transform.width} height={transform.height} />
             </clipPath>
+            <marker
+              id="fx-step-arrow"
+              markerWidth="8"
+              markerHeight="8"
+              refX="6.5"
+              refY="4"
+              orient="auto"
+              markerUnits="strokeWidth"
+            >
+              <path d="M0,1 L7,4 L0,7 Z" fill="var(--ink-primary)" fillOpacity="0.8" />
+            </marker>
           </defs>
 
           {/* Grid & Axes */}
@@ -607,7 +672,7 @@ export const CartesianPlane = memo(function CartesianPlane({
               )}
           </g>
 
-          {/* Clipped Curves, Asymptotes & Witness Highlights */}
+          {/* Clipped Curves, Asymptotes, Steps & Witness Highlights */}
           <g clipPath="url(#fx-plot-clip)">
             {transformedSample.asymptotes.map((asym) => {
               const strokeColor = colorCoded
@@ -694,6 +759,83 @@ export const CartesianPlane = memo(function CartesianPlane({
                 data-testid="ghost-curve"
               />
             )}
+
+            {/* Intermediate Construction Step Curves */}
+            {stepPaths.map(
+              (step) =>
+                step.d && (
+                  <path
+                    key={`step-${step.id}`}
+                    d={step.d}
+                    fill="none"
+                    stroke={step.colorVar}
+                    strokeWidth={1.75}
+                    strokeDasharray="4 4"
+                    strokeOpacity={0.55}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    data-testid={`step-curve-${step.id}`}
+                  />
+                ),
+            )}
+
+            {/* Anchor Displacement Vector */}
+            {constructionLayers?.anchorVector && (() => {
+              const vec = constructionLayers.anchorVector;
+              const x1 = transform.mathToPxX(vec.from.x);
+              const y1 = transform.mathToPxY(vec.from.y);
+              const x2 = transform.mathToPxX(vec.to.x);
+              const y2 = transform.mathToPxY(vec.to.y);
+              const hasDx = !isZero(vec.dx);
+              const hasDy = !isZero(vec.dy);
+
+              return (
+                <g data-testid="anchor-vector" className="pointer-events-none">
+                  {hasDx && hasDy && (
+                    <>
+                      <line
+                        x1={x1}
+                        y1={y1}
+                        x2={x2}
+                        y2={y1}
+                        stroke={colorCoded ? 'var(--param-h)' : 'var(--axis-line)'}
+                        strokeWidth={1.25}
+                        strokeDasharray="3 3"
+                        strokeOpacity={0.65}
+                      />
+                      <line
+                        x1={x2}
+                        y1={y1}
+                        x2={x2}
+                        y2={y2}
+                        stroke={colorCoded ? 'var(--param-k)' : 'var(--axis-line)'}
+                        strokeWidth={1.25}
+                        strokeDasharray="3 3"
+                        strokeOpacity={0.65}
+                      />
+                    </>
+                  )}
+                  <circle
+                    cx={x1}
+                    cy={y1}
+                    r={3.5}
+                    fill="var(--bg-canvas)"
+                    stroke="var(--axis-line)"
+                    strokeWidth={1.75}
+                  />
+                  <line
+                    x1={x1}
+                    y1={y1}
+                    x2={x2}
+                    y2={y2}
+                    stroke="var(--ink-primary)"
+                    strokeWidth={1.75}
+                    strokeOpacity={0.75}
+                    markerEnd="url(#fx-step-arrow)"
+                  />
+                </g>
+              );
+            })()}
 
             {transformedPath && (
               <path
@@ -785,8 +927,6 @@ export const CartesianPlane = memo(function CartesianPlane({
                   x: Math.min(Math.max(8, tx + 12), transform.width - pillW - 8),
                   y: Math.min(Math.max(48, ty - pillH - 8), transform.height - pillH - 44),
                 };
-              const pillX = chosen.x;
-              const pillY = chosen.y;
 
               return (
                 <g data-testid="witness-highlight" className="pointer-events-none">
@@ -831,12 +971,12 @@ export const CartesianPlane = memo(function CartesianPlane({
                     stroke="var(--bg-canvas)"
                     strokeWidth={1.75}
                   />
-                  <g transform={`translate(${pillX.toFixed(1)}, ${pillY.toFixed(1)})`}>
+                  <g transform={`translate(${chosen.x.toFixed(1)}, ${chosen.y.toFixed(1)})`}>
                     <rect
                       x={0}
                       y={0}
                       width={pillW}
-                      height={22}
+                      height={pillH}
                       rx={6}
                       fill="var(--bg-elevated)"
                       stroke={accent}

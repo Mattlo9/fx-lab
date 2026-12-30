@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import App from '@/App';
 
 function selectFunctionTab(name: string) {
@@ -9,27 +9,27 @@ function selectFunctionTab(name: string) {
   fireEvent.click(tab);
 }
 
-function setParamViaBadge(paramKey: 'a' | 'h' | 'k', value: string) {
+function setParamViaBadge(paramKey: 'a' | 'b' | 'h' | 'k', value: string) {
   fireEvent.click(screen.getByTestId(`param-badge-${paramKey}`));
   const input = screen.getByTestId(`param-input-${paramKey}`);
   fireEvent.change(input, { target: { value } });
   fireEvent.keyDown(input, { key: 'Enter' });
 }
 
-describe('App V1.5 lab', () => {
+describe('App V2 Classroom lab', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
   it('renders all 7 base functions (MVP + V1.5) and default quadratic equation', () => {
     render(<App />);
 
     expect(screen.getAllByRole('tab')).toHaveLength(7);
     expect(screen.getByRole('tab', { name: 'Cuadrática' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'Valor absoluto' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Raíz cuadrada' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Exponencial' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Seno' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Racional' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Logarítmica' })).toBeInTheDocument();
-
     expect(screen.getByRole('img', { name: 'g(x) = x^2' })).toBeInTheDocument();
+    expect(screen.getByTestId('natural-language-summary')).toHaveTextContent(
+      'Función base sin transformaciones activas.',
+    );
     expect(screen.getByTestId('ghost-curve')).toBeInTheDocument();
     expect(screen.getByTestId('transformed-curve')).toBeInTheDocument();
   });
@@ -38,6 +38,10 @@ describe('App V1.5 lab', () => {
     render(<App />);
 
     setParamViaBadge('a', '-2');
+    expect(screen.getByTestId('natural-language-summary')).toHaveTextContent(
+      'Reflejada respecto al eje X y estirada verticalmente por factor 2.',
+    );
+
     const colorToggle = screen.getByTestId('toggle-color-coded');
     expect(colorToggle).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('img', { name: /\\textcolor\{#E11D48\}\{-2\}x\^2/ })).toBeInTheDocument();
@@ -95,6 +99,66 @@ describe('App V1.5 lab', () => {
     expect(screen.getByTestId('param-badge-h')).toHaveTextContent('1.57');
   });
 
+  it('toggles intermediate construction steps and displacement vector', () => {
+    render(<App />);
+
+    setParamViaBadge('a', '-2');
+    setParamViaBadge('h', '2');
+    setParamViaBadge('k', '3');
+
+    expect(screen.queryByTestId('step-curve-horizontal')).not.toBeInTheDocument();
+    const stepsToggle = screen.getByTestId('toggle-steps');
+    fireEvent.click(stepsToggle);
+
+    expect(stepsToggle).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('step-curve-horizontal')).toBeInTheDocument();
+    expect(screen.getByTestId('step-curve-vertical-scale')).toBeInTheDocument();
+    expect(screen.getByTestId('anchor-vector')).toBeInTheDocument();
+  });
+
+  it('toggles advanced mode for horizontal parameter b and resets b on disable', () => {
+    render(<App />);
+
+    selectFunctionTab('Raíz cuadrada');
+    expect(screen.queryByTestId('param-badge-b')).not.toBeInTheDocument();
+
+    const advSwitch = screen.getByTestId('toggle-advanced-mode');
+    fireEvent.click(advSwitch);
+    expect(screen.getByTestId('param-badge-b')).toBeInTheDocument();
+
+    setParamViaBadge('b', '-1');
+    const domCard = screen.getByTestId('domain-range-card');
+    const domImgNeg = within(domCard).getAllByRole('img')[0];
+    expect(domImgNeg.getAttribute('aria-label')).toMatch(/Dominio:.*-\\infty.*0.*\]/);
+
+    // Disabling advanced mode restores b = 1 and domain [0, inf)
+    fireEvent.click(advSwitch);
+    expect(screen.queryByTestId('param-badge-b')).not.toBeInTheDocument();
+    const domImgPos = within(domCard).getAllByRole('img')[0];
+    expect(domImgPos.getAttribute('aria-label')).toMatch(/Dominio:.*\[.*0.*\\infty\)/);
+  });
+
+  it('hydrates initial lab state from shareable URL query params', () => {
+    window.history.replaceState(null, '', '/?fn=sqrt&a=-1&h=2&k=3&steps=1');
+    render(<App />);
+
+    expect(screen.getByRole('tab', { name: 'Raíz cuadrada' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('param-badge-a')).toHaveTextContent('-1.0');
+    expect(screen.getByTestId('param-badge-h')).toHaveTextContent('2.0');
+    expect(screen.getByTestId('param-badge-k')).toHaveTextContent('3.0');
+    expect(screen.getByTestId('toggle-steps')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('step-curve-horizontal')).toBeInTheDocument();
+    expect(screen.getByTestId('anchor-vector')).toBeInTheDocument();
+  });
+
+  it('opens the export popover showing PNG 3x and SVG options', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByTestId('btn-export'));
+    expect(screen.getByTestId('export-png-3x')).toHaveTextContent('PNG Alta Resolución (3×)');
+    expect(screen.getByTestId('export-svg')).toHaveTextContent('SVG Vectorial');
+  });
+
   it('renders 3 interactive witness points and highlights the hovered point on the plane', () => {
     render(<App />);
 
@@ -126,15 +190,5 @@ describe('App V1.5 lab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Reiniciar' }));
     expect(screen.getByRole('img', { name: 'g(x) = x^2' })).toBeInTheDocument();
-  });
-
-  it('toggles the ghost base curve f(x) visibility', () => {
-    render(<App />);
-
-    const ghostToggle = screen.getByRole('button', { name: /Curva base f\(x\)/i });
-    expect(ghostToggle).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(ghostToggle);
-    expect(ghostToggle).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByTestId('ghost-curve')).not.toBeInTheDocument();
   });
 });

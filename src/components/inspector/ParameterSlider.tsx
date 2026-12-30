@@ -98,7 +98,7 @@ export function ParameterSlider({
   const defaultPercent = ((defaultValue - min) / (max - min)) * 100;
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-0.5">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"

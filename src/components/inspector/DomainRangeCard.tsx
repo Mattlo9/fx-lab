@@ -31,7 +31,7 @@ export function DomainRangeCard({
     <article
       aria-label="Dominio y rango"
       data-testid="domain-range-card"
-      className="rounded-lg border border-hairline bg-elevated p-3 flex flex-col gap-2"
+      className="rounded-lg border border-hairline bg-elevated p-2.5 flex flex-col gap-1.5"
     >
       <header className="flex items-center justify-between gap-2">
         <h2 className="title-4 text-ink">Dominio y rango</h2>

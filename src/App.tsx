@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { CartesianPlane } from '@/components/graph/CartesianPlane';
 import { DomainRangeCard } from '@/components/inspector/DomainRangeCard';
@@ -7,11 +7,18 @@ import { FunctionSelector } from '@/components/inspector/FunctionSelector';
 import { ParametersPanel } from '@/components/inspector/ParametersPanel';
 import { WitnessPointsTable } from '@/components/inspector/WitnessPointsTable';
 import { TopBar } from '@/components/layout/TopBar';
-import { BASE_FUNCTIONS, getWitnessPoints } from '@/math';
+import { exportGraphAsPng, exportGraphAsSvg } from '@/lib/exportGraph';
+import {
+  BASE_FUNCTIONS,
+  describeTransformations,
+  formatEquationLatex,
+  getWitnessPoints,
+} from '@/math';
 import { useLabState } from '@/state/useLabState';
 
 export default function App() {
   const lab = useLabState();
+  const plotSvgRef = useRef<SVGSVGElement | null>(null);
 
   const handleDragAnchor = useCallback(
     (h: number, k: number) => {
@@ -25,6 +32,46 @@ export default function App() {
     [lab.fn, lab.params, lab.isPiMode],
   );
 
+  const handleCopyShareUrl = useCallback(async () => {
+    const shareUrl = lab.getShareUrl();
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }, [lab.getShareUrl]);
+
+  const buildExportOptions = useCallback(
+    () => ({
+      theme: lab.theme,
+      titleText: formatEquationLatex(lab.fn, lab.params, {
+        colorCoded: false,
+        piMode: lab.isPiMode,
+      }),
+      subtitleText: describeTransformations(lab.fn, lab.params, { piMode: lab.isPiMode }),
+    }),
+    [lab.theme, lab.fn, lab.params, lab.isPiMode],
+  );
+
+  const handleExportPng = useCallback(async () => {
+    if (!plotSvgRef.current) return;
+    await exportGraphAsPng(
+      plotSvgRef.current,
+      buildExportOptions(),
+      `fx-lab-${lab.fn}-3x.png`,
+      3,
+    );
+  }, [buildExportOptions, lab.fn]);
+
+  const handleExportSvg = useCallback(() => {
+    if (!plotSvgRef.current) return;
+    exportGraphAsSvg(plotSvgRef.current, buildExportOptions(), `fx-lab-${lab.fn}.svg`);
+  }, [buildExportOptions, lab.fn]);
+
   return (
     <TooltipProvider delayDuration={180}>
       <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-canvas text-ink">
@@ -35,7 +82,13 @@ export default function App() {
           Saltar al contenido
         </a>
 
-        <TopBar theme={lab.theme} onToggleTheme={lab.toggleTheme} />
+        <TopBar
+          theme={lab.theme}
+          onToggleTheme={lab.toggleTheme}
+          onCopyShareUrl={handleCopyShareUrl}
+          onExportPng={handleExportPng}
+          onExportSvg={handleExportSvg}
+        />
 
         <main
           id="main-content"
@@ -50,23 +103,26 @@ export default function App() {
               colorCoded={lab.colorCoded}
               piMode={lab.isPiMode}
               isSinFn={lab.fn === 'sin'}
+              showSteps={lab.showSteps}
               witnessRows={witnessRows}
               hoveredWitnessIndex={lab.hoveredWitnessIndex}
               viewport={lab.viewport}
               isAtDefaultViewport={lab.isAtDefaultViewport}
+              svgRefExternal={plotSvgRef}
               onDragAnchor={handleDragAnchor}
               onZoom={lab.zoomViewport}
               onPan={lab.panViewport}
               onResetViewport={lab.resetViewport}
               onToggleGhost={lab.toggleGhost}
               onTogglePiAxis={lab.togglePiAxis}
+              onToggleSteps={lab.toggleSteps}
             />
           </div>
 
           {/* Right: Compact Inspector Panel */}
           <aside
             aria-label="Inspector de transformaciones"
-            className="lg:col-span-5 xl:col-span-4 min-h-0 flex flex-col gap-3 lg:overflow-y-auto"
+            className="lg:col-span-5 xl:col-span-4 min-h-0 flex flex-col gap-2.5 lg:overflow-y-auto"
           >
             <EquationCard
               fn={lab.fn}
@@ -77,20 +133,22 @@ export default function App() {
               onToggleColorCoded={lab.toggleColorCoded}
             />
 
-            <div className="rounded-xl border border-hairline bg-surface p-3.5 flex flex-col gap-3.5">
+            <div className="rounded-xl border border-hairline bg-surface p-3 flex flex-col gap-2.5">
               <FunctionSelector
                 value={lab.fn}
                 onChange={lab.setFn}
                 functions={BASE_FUNCTIONS}
               />
 
-              <div className="border-t border-hairline pt-3">
+              <div className="border-t border-hairline pt-2.5">
                 <ParametersPanel
                   params={lab.params}
                   isAtDefaultParams={lab.isAtDefaultParams}
                   colorCoded={lab.colorCoded}
                   piMode={lab.isPiMode}
+                  advancedMode={lab.advancedMode}
                   onChangeParam={lab.setParam}
+                  onToggleAdvancedMode={lab.toggleAdvancedMode}
                   onReset={lab.resetParams}
                 />
               </div>
@@ -107,6 +165,7 @@ export default function App() {
                 params={lab.params}
                 rows={witnessRows}
                 colorCoded={lab.colorCoded}
+                advancedMode={lab.advancedMode}
                 hoveredIndex={lab.hoveredWitnessIndex}
                 onHoverIndex={lab.setHoveredWitnessIndex}
               />
