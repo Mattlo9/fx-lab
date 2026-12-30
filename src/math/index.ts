@@ -6,3 +6,4 @@ export * from './formatters';
 export * from './sampling';
 export * from './narrator';
 export * from './steps';
+export * from './challenges';

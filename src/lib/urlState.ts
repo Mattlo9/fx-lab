@@ -17,6 +17,7 @@ export interface UrlLabSnapshot {
   piAxisEnabled: boolean;
   showSteps: boolean;
   advancedMode: boolean;
+  mode?: 'explore' | 'challenge';
 }
 
 const VALID_FN_SET = new Set<string>(ALL_FN_IDS);
@@ -81,6 +82,11 @@ export function parseLabUrlParams(search: string): Partial<UrlLabSnapshot> {
     result.advancedMode = adv;
   }
 
+  const modeRaw = urlParams.get('mode')?.trim().toLowerCase();
+  if (modeRaw === 'explore' || modeRaw === 'challenge') {
+    result.mode = modeRaw;
+  }
+
   // Infer advancedMode automatically if URL specifies a non-identity b parameter
   if (b !== undefined && !isClose(b, 1)) {
     result.advancedMode = true;
@@ -94,7 +100,16 @@ export function serializeLabUrlParams(
   options: { alwaysIncludeCore?: boolean } = {},
 ): string {
   const { alwaysIncludeCore = false } = options;
-  const { fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode } = snapshot;
+  const {
+    fn,
+    params,
+    showGhost,
+    colorCoded,
+    piAxisEnabled,
+    showSteps,
+    advancedMode,
+    mode = 'explore',
+  } = snapshot;
 
   const isAllDefault =
     fn === 'quad' &&
@@ -106,7 +121,8 @@ export function serializeLabUrlParams(
     colorCoded &&
     piAxisEnabled &&
     !showSteps &&
-    !advancedMode;
+    !advancedMode &&
+    mode === 'explore';
 
   if (!alwaysIncludeCore && isAllDefault) {
     return '';
@@ -135,6 +151,9 @@ export function serializeLabUrlParams(
   }
   if (!colorCoded) {
     q.set('colors', '0');
+  }
+  if (mode === 'challenge') {
+    q.set('mode', 'challenge');
   }
 
   return `?${q.toString()}`;

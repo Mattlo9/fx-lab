@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   buildShareUrl,
   parseLabUrlParams,
@@ -10,13 +10,25 @@ import {
   PI_QUARTER,
   clamp,
   cleanZero,
+  generateProceduralChallenge,
+  getChallengeSignature,
+  getCuratedChallengesByLevel,
+  loadChallengeProgress,
+  saveChallengeProgress,
+  verifyChallengeMatch,
   type BaseFnId,
+  type ChallengeLevel,
+  type ChallengeProgress,
+  type ChallengeSpec,
+  type MatchVerificationResult,
   type ParamKey,
   type Point2D,
   type ThemeMode,
   type TransformParams,
   type Viewport,
 } from '@/math';
+
+export type LabMode = 'explore' | 'challenge';
 
 export const DEFAULT_VIEWPORT: Viewport = {
   xMin: -10,
@@ -69,7 +81,16 @@ function readInitialUrlSnapshot(): Partial<UrlLabSnapshot> {
   return parseLabUrlParams(window.location.search);
 }
 
+function pickInitialChallenge(level: ChallengeLevel, progress: ChallengeProgress): ChallengeSpec {
+  const curated = getCuratedChallengesByLevel(level);
+  const unsolved = curated.find((item) => !progress.solvedIds.includes(item.id));
+  return unsolved ?? curated[0];
+}
+
+const NO_MATCH: MatchVerificationResult = { matched: false, maxError: Infinity, domainMatches: false };
+
 export interface LabStateController {
+  mode: LabMode;
   fn: BaseFnId;
   params: TransformParams;
   showGhost: boolean;
@@ -84,10 +105,22 @@ export interface LabStateController {
   viewportRevision: number;
   isAtDefaultParams: boolean;
   isAtDefaultViewport: boolean;
+  // Challenge mode state
+  challengeLevel: ChallengeLevel;
+  activeChallenge: ChallengeSpec;
+  hintStage: 0 | 1 | 2;
+  challengeProgress: ChallengeProgress;
+  challengeResult: MatchVerificationResult;
+  // Actions
+  setMode: (mode: LabMode) => void;
   setFn: (fn: BaseFnId) => void;
   setParam: (key: ParamKey, value: number) => void;
   setParamsPartial: (patch: Partial<TransformParams>) => void;
   setHoveredWitnessIndex: (index: number | null) => void;
+  setChallengeLevel: (level: ChallengeLevel) => void;
+  nextChallenge: () => void;
+  newRandomChallenge: () => void;
+  revealNextHint: () => void;
   resetParams: () => void;
   resetViewport: () => void;
   zoomViewport: (factor: number, focalPoint?: Point2D) => void;
@@ -103,7 +136,9 @@ export interface LabStateController {
 
 export function useLabState(): LabStateController {
   const [initialUrl] = useState<Partial<UrlLabSnapshot>>(readInitialUrlSnapshot);
+  const [initialProgress] = useState<ChallengeProgress>(loadChallengeProgress);
 
+  const [mode, setModeState] = useState<LabMode>(initialUrl.mode ?? 'explore');
   const [fn, setFnState] = useState<BaseFnId>(initialUrl.fn ?? 'quad');
   const [params, setParams] = useState<TransformParams>(initialUrl.params ?? DEFAULT_PARAMS);
   const [showGhost, setShowGhost] = useState<boolean>(initialUrl.showGhost ?? true);
@@ -115,6 +150,13 @@ export function useLabState(): LabStateController {
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT);
   const [viewportRevision, setViewportRevision] = useState<number>(0);
+
+  const [challengeLevel, setChallengeLevelState] = useState<ChallengeLevel>(1);
+  const [challengeProgress, setChallengeProgress] = useState<ChallengeProgress>(initialProgress);
+  const [activeChallenge, setActiveChallenge] = useState<ChallengeSpec>(() =>
+    pickInitialChallenge(1, initialProgress),
+  );
+  const [hintStage, setHintStage] = useState<0 | 1 | 2>(0);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -130,11 +172,10 @@ export function useLabState(): LabStateController {
     }
   }, [theme]);
 
-  // Silent URL synchronization for shareable links
   useEffect(() => {
     if (typeof window === 'undefined' || !window.history?.replaceState) return;
     const query = serializeLabUrlParams(
-      { fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode },
+      { fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode },
       { alwaysIncludeCore: false },
     );
     const nextUrl = `${window.location.pathname}${query}${window.location.hash}`;
@@ -142,38 +183,148 @@ export function useLabState(): LabStateController {
     if (nextUrl !== currentUrl) {
       window.history.replaceState(null, '', nextUrl);
     }
-  }, [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode]);
+  }, [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode]);
+
+  const challengeResult = useMemo<MatchVerificationResult>(() => {
+    if (mode !== 'challenge') return NO_MATCH;
+    return verifyChallengeMatch(fn, params, activeChallenge.fn, activeChallenge.target);
+  }, [mode, fn, params, activeChallenge]);
+
+  // Persist newly solved challenge progress cleanly
+  useEffect(() => {
+    if (mode !== 'challenge' || !challengeResult.matched) return;
+    setChallengeProgress((prev) => {
+      if (prev.solvedIds.includes(activeChallenge.id)) return prev;
+      const nextStreak = prev.streak + 1;
+      const next: ChallengeProgress = {
+        solvedIds: [...prev.solvedIds, activeChallenge.id],
+        streak: nextStreak,
+        bestStreak: Math.max(prev.bestStreak, nextStreak),
+        solvedByLevel: {
+          ...prev.solvedByLevel,
+          [activeChallenge.level]: prev.solvedByLevel[activeChallenge.level] + 1,
+        },
+      };
+      saveChallengeProgress(next);
+      return next;
+    });
+  }, [mode, challengeResult.matched, activeChallenge.id, activeChallenge.level]);
+
+  const applyChallenge = useCallback((spec: ChallengeSpec) => {
+    setActiveChallenge(spec);
+    setFnState(spec.fn);
+    setParams(DEFAULT_PARAMS);
+    setHintStage(0);
+    setHoveredWitnessIndex(null);
+    setViewport(DEFAULT_VIEWPORT);
+    setViewportRevision((r) => r + 1);
+    if (spec.level < 3) {
+      setAdvancedMode(false);
+    }
+  }, []);
+
+  const setMode = useCallback(
+    (nextMode: LabMode) => {
+      setModeState(nextMode);
+      if (nextMode === 'challenge') {
+        applyChallenge(activeChallenge);
+      }
+    },
+    [activeChallenge, applyChallenge],
+  );
+
+  const setChallengeLevel = useCallback(
+    (level: ChallengeLevel) => {
+      setChallengeLevelState(level);
+      const nextSpec = pickInitialChallenge(level, challengeProgress);
+      applyChallenge(nextSpec);
+    },
+    [challengeProgress, applyChallenge],
+  );
+
+  const nextChallenge = useCallback(() => {
+    const curated = getCuratedChallengesByLevel(challengeLevel);
+    const currentIndex = curated.findIndex((item) => item.id === activeChallenge.id);
+    if (currentIndex >= 0 && currentIndex < curated.length - 1) {
+      applyChallenge(curated[currentIndex + 1]);
+      return;
+    }
+    const nextUnsolved = curated.find(
+      (item) => item.id !== activeChallenge.id && !challengeProgress.solvedIds.includes(item.id),
+    );
+    if (nextUnsolved) {
+      applyChallenge(nextUnsolved);
+      return;
+    }
+    const generated = generateProceduralChallenge(challengeLevel, {
+      advancedMode,
+      excludeSignature: getChallengeSignature(activeChallenge.fn, activeChallenge.target),
+    });
+    applyChallenge(generated);
+  }, [challengeLevel, activeChallenge, challengeProgress.solvedIds, advancedMode, applyChallenge]);
+
+  const newRandomChallenge = useCallback(() => {
+    if (!challengeResult.matched) {
+      setChallengeProgress((prev) => {
+        if (prev.streak === 0) return prev;
+        const next: ChallengeProgress = { ...prev, streak: 0 };
+        saveChallengeProgress(next);
+        return next;
+      });
+    }
+    const generated = generateProceduralChallenge(challengeLevel, {
+      advancedMode,
+      excludeSignature: getChallengeSignature(activeChallenge.fn, activeChallenge.target),
+    });
+    applyChallenge(generated);
+  }, [challengeResult.matched, challengeLevel, advancedMode, activeChallenge, applyChallenge]);
+
+  const revealNextHint = useCallback(() => {
+    setHintStage((prev) => (prev === 0 ? 1 : 2));
+  }, []);
 
   const setFn = useCallback((nextFn: BaseFnId) => {
     setFnState(nextFn);
     setHoveredWitnessIndex(null);
   }, []);
 
-  const setParam = useCallback((key: ParamKey, value: number) => {
-    if (!Number.isFinite(value)) return;
-    const bounds = PARAM_BOUNDS[key];
-    const nextValue = cleanZero(clamp(value, bounds.min, bounds.max));
-    setParams((prev) => (prev[key] === nextValue ? prev : { ...prev, [key]: nextValue }));
-  }, []);
+  const setParam = useCallback(
+    (key: ParamKey, value: number) => {
+      if (!Number.isFinite(value)) return;
+      if (mode === 'challenge' && challengeLevel === 1 && (key === 'a' || key === 'b')) {
+        return;
+      }
+      const bounds = PARAM_BOUNDS[key];
+      const nextValue = cleanZero(clamp(value, bounds.min, bounds.max));
+      setParams((prev) => (prev[key] === nextValue ? prev : { ...prev, [key]: nextValue }));
+    },
+    [mode, challengeLevel],
+  );
 
-  const setParamsPartial = useCallback((patch: Partial<TransformParams>) => {
-    setParams((prev) => {
-      const next: TransformParams = { ...prev };
-      let changed = false;
-      for (const key of ['a', 'b', 'h', 'k'] as const) {
-        const raw = patch[key];
-        if (raw !== undefined && Number.isFinite(raw)) {
-          const bounds = PARAM_BOUNDS[key];
-          const clamped = cleanZero(clamp(raw, bounds.min, bounds.max));
-          if (clamped !== prev[key]) {
-            next[key] = clamped;
-            changed = true;
+  const setParamsPartial = useCallback(
+    (patch: Partial<TransformParams>) => {
+      setParams((prev) => {
+        const next: TransformParams = { ...prev };
+        let changed = false;
+        for (const key of ['a', 'b', 'h', 'k'] as const) {
+          if (mode === 'challenge' && challengeLevel === 1 && (key === 'a' || key === 'b')) {
+            continue;
+          }
+          const raw = patch[key];
+          if (raw !== undefined && Number.isFinite(raw)) {
+            const bounds = PARAM_BOUNDS[key];
+            const clamped = cleanZero(clamp(raw, bounds.min, bounds.max));
+            if (clamped !== prev[key]) {
+              next[key] = clamped;
+              changed = true;
+            }
           }
         }
-      }
-      return changed ? next : prev;
-    });
-  }, []);
+        return changed ? next : prev;
+      });
+    },
+    [mode, challengeLevel],
+  );
 
   const resetViewport = useCallback(() => {
     setViewport(DEFAULT_VIEWPORT);
@@ -242,7 +393,6 @@ export function useLabState(): LabStateController {
     setAdvancedMode((prev) => {
       const next = !prev;
       if (!next) {
-        // Restore neutral b = 1 when leaving advanced mode
         setParams((current) => (current.b === 1 ? current : { ...current, b: 1 }));
       }
       return next;
@@ -263,8 +413,9 @@ export function useLabState(): LabStateController {
         piAxisEnabled,
         showSteps,
         advancedMode,
+        mode,
       }),
-    [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode],
+    [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode],
   );
 
   // Keyboard shortcut: press R (outside inputs) to reset parameters and center plane
@@ -290,6 +441,7 @@ export function useLabState(): LabStateController {
   }, [resetParams]);
 
   return {
+    mode,
     fn,
     params,
     showGhost,
@@ -304,10 +456,20 @@ export function useLabState(): LabStateController {
     viewportRevision,
     isAtDefaultParams: isDefaultParams(params),
     isAtDefaultViewport: isDefaultViewport(viewport),
+    challengeLevel,
+    activeChallenge,
+    hintStage,
+    challengeProgress,
+    challengeResult,
+    setMode,
     setFn,
     setParam,
     setParamsPartial,
     setHoveredWitnessIndex,
+    setChallengeLevel,
+    nextChallenge,
+    newRandomChallenge,
+    revealNextHint,
     resetParams,
     resetViewport,
     zoomViewport,
