@@ -15,9 +15,12 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { ThemeMode } from '@/math';
+import type { LabMode } from '@/state/useLabState';
 
 export interface TopBarProps {
+  mode: LabMode;
   theme: ThemeMode;
+  onSelectMode: (mode: LabMode) => void;
   onToggleTheme: () => void;
   onCopyShareUrl: () => Promise<boolean>;
   onExportPng: () => Promise<void>;
@@ -25,7 +28,9 @@ export interface TopBarProps {
 }
 
 export function TopBar({
+  mode,
   theme,
+  onSelectMode,
   onToggleTheme,
   onCopyShareUrl,
   onExportPng,
@@ -98,33 +103,43 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Mode Switcher (Explorar active; Desafío queued for Phase 5) */}
+      {/* Mode Switcher (Explorar / Desafío) */}
       <nav
         aria-label="Modo de laboratorio"
+        role="tablist"
         className="inline-flex items-center rounded-lg border border-hairline bg-canvas p-0.5 gap-0.5 shrink-0"
       >
-        <span
-          aria-current="page"
-          className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-surface px-2 sm:px-2.5 py-1 caption-3 text-ink select-none"
+        <button
+          type="button"
+          role="tab"
+          data-testid="mode-explore"
+          aria-selected={mode === 'explore'}
+          onClick={() => onSelectMode('explore')}
+          className={`inline-flex items-center gap-1.5 rounded-md border px-2 sm:px-2.5 py-1 transition-weighted transition-[color,background-color,border-color] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink select-none ${
+            mode === 'explore'
+              ? 'border-hairline bg-surface caption-3 text-ink'
+              : 'border-transparent caption-4 text-ink-muted hover:text-ink hover:bg-hover/60'
+          }`}
         >
-          <Compass size={14} weight="bold" aria-hidden="true" />
+          <Compass size={14} weight={mode === 'explore' ? 'bold' : 'regular'} aria-hidden="true" />
           <span>Explorar</span>
-        </span>
+        </button>
 
-        <Tooltip delayDuration={180}>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              disabled
-              aria-disabled="true"
-              className="inline-flex items-center gap-1.5 rounded-md border border-transparent px-2 sm:px-2.5 py-1 caption-4 text-ink-muted opacity-55 cursor-not-allowed select-none"
-            >
-              <Target size={14} aria-hidden="true" />
-              <span>Desafío</span>
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">Modo desafío disponible en la Fase 5</TooltipContent>
-        </Tooltip>
+        <button
+          type="button"
+          role="tab"
+          data-testid="mode-challenge"
+          aria-selected={mode === 'challenge'}
+          onClick={() => onSelectMode('challenge')}
+          className={`inline-flex items-center gap-1.5 rounded-md border px-2 sm:px-2.5 py-1 transition-weighted transition-[color,background-color,border-color] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink select-none ${
+            mode === 'challenge'
+              ? 'border-hairline bg-surface caption-3 text-ink'
+              : 'border-transparent caption-4 text-ink-muted hover:text-ink hover:bg-hover/60'
+          }`}
+        >
+          <Target size={14} weight={mode === 'challenge' ? 'bold' : 'regular'} aria-hidden="true" />
+          <span>Desafío</span>
+        </button>
       </nav>
 
       {/* Utilities */}

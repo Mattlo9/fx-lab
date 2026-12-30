@@ -112,7 +112,7 @@ export function EquationCard({
         </div>
       </div>
 
-      <div className="rounded-lg border border-hairline bg-elevated px-3.5 py-2 min-h-[48px] flex items-center justify-center overflow-x-auto">
+      <div className="rounded-lg border border-hairline bg-elevated px-3.5 py-2.5 min-h-[60px] flex items-center justify-center overflow-x-auto overflow-y-hidden">
         <MathKatex
           latex={equationLatex}
           displayMode

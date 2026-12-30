@@ -24,7 +24,8 @@ describe('App V2 Classroom lab', () => {
   it('renders all 7 base functions (MVP + V1.5) and default quadratic equation', () => {
     render(<App />);
 
-    expect(screen.getAllByRole('tab')).toHaveLength(7);
+    const fnList = screen.getByRole('tablist', { name: 'Selector de función base' });
+    expect(within(fnList).getAllByRole('tab')).toHaveLength(7);
     expect(screen.getByRole('tab', { name: 'Cuadrática' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('img', { name: 'g(x) = x^2' })).toBeInTheDocument();
     expect(screen.getByTestId('natural-language-summary')).toHaveTextContent(
@@ -190,5 +191,42 @@ describe('App V2 Classroom lab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Reiniciar' }));
     expect(screen.getByRole('img', { name: 'g(x) = x^2' })).toBeInTheDocument();
+  });
+
+  it('supports Challenge mode with progressive hints, level locking, and goal completion', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByTestId('mode-challenge'));
+    expect(screen.getByTestId('challenge-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('target-curve')).toBeInTheDocument();
+    expect(screen.getByTestId('level-tab-1')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('param-badge-a')).toBeDisabled();
+    expect(screen.getByText('fijo en Nivel 1')).toBeInTheDocument();
+
+    // Progressive hints 1/2 -> 2/2
+    const hintBtn = screen.getByTestId('btn-hint');
+    fireEvent.click(hintBtn);
+    expect(screen.getByTestId('challenge-hint-box')).toHaveTextContent('Pista 1:');
+    expect(screen.getByTestId('challenge-hint-box')).not.toHaveTextContent('Pista 2:');
+
+    fireEvent.click(hintBtn);
+    expect(screen.getByTestId('challenge-hint-box')).toHaveTextContent('Pista 2:');
+    expect(hintBtn).toBeDisabled();
+
+    // Solve Level 1 challenge 1: quad with h = 2, k = -3
+    setParamViaBadge('h', '2');
+    setParamViaBadge('k', '-3');
+    expect(screen.getByTestId('challenge-status')).toHaveTextContent('Objetivo logrado');
+    expect(screen.getByTestId('challenge-streak')).toHaveTextContent('Racha 1');
+
+    // Switch to Level 2 (a unlocked) and Level 3 (1/x curated)
+    fireEvent.click(screen.getByTestId('level-tab-2'));
+    expect(screen.getByTestId('param-badge-a')).not.toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('level-tab-3'));
+    expect(screen.getByRole('tab', { name: 'Racional' })).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.click(screen.getByTestId('btn-random-challenge'));
+    expect(screen.getByTestId('challenge-status')).toHaveTextContent('Iguala la curva Meta');
   });
 });

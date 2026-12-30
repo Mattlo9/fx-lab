@@ -18,6 +18,8 @@ export interface ParametersPanelProps {
   colorCoded: boolean;
   piMode: boolean;
   advancedMode: boolean;
+  lockA?: boolean;
+  hideAdvanced?: boolean;
   onChangeParam: (key: ParamKey, value: number) => void;
   onToggleAdvancedMode: () => void;
   onReset: () => void;
@@ -29,6 +31,8 @@ export function ParametersPanel({
   colorCoded,
   piMode,
   advancedMode,
+  lockA = false,
+  hideAdvanced = false,
   onChangeParam,
   onToggleAdvancedMode,
   onReset,
@@ -72,10 +76,12 @@ export function ParametersPanel({
           step={PARAM_BOUNDS.a.step}
           accentVar="var(--param-a)"
           colorCoded={colorCoded}
+          disabled={lockA}
+          hintTag={lockA ? 'fijo en Nivel 1' : undefined}
           onChange={(next) => onChangeParam('a', next)}
         />
 
-        {advancedMode && (
+        {advancedMode && !hideAdvanced && (
           <ParameterSlider
             paramKey="b"
             symbol="b"
@@ -123,21 +129,23 @@ export function ParametersPanel({
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-2 border-t border-hairline">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="caption-4 text-ink-muted">Modo avanzado</span>
-          <Badge variant="b" className="px-1.5 py-0 font-mono">
-            b
-          </Badge>
-        </div>
+      {!hideAdvanced && (
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-hairline">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="caption-4 text-ink-muted">Modo avanzado</span>
+            <Badge variant="b" className="px-1.5 py-0 font-mono">
+              b
+            </Badge>
+          </div>
 
-        <Switch
-          checked={advancedMode}
-          onCheckedChange={onToggleAdvancedMode}
-          data-testid="toggle-advanced-mode"
-          aria-label="Activar modo avanzado con parámetro b"
-        />
-      </div>
+          <Switch
+            checked={advancedMode}
+            onCheckedChange={onToggleAdvancedMode}
+            data-testid="toggle-advanced-mode"
+            aria-label="Activar modo avanzado con parámetro b"
+          />
+        </div>
+      )}
     </section>
   );
 }
