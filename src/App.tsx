@@ -99,6 +99,9 @@ export default function App() {
         <TopBar
           mode={lab.mode}
           theme={lab.theme}
+          fn={lab.fn}
+          challengeLevel={lab.challengeLevel}
+          challengeStreak={lab.challengeProgress.streak}
           onSelectMode={lab.setMode}
           onToggleTheme={lab.toggleTheme}
           onCopyShareUrl={handleCopyShareUrl}

@@ -1,25 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Compass,
   DownloadSimple,
-  FileImage,
-  FileSvg,
-  Function as FunctionIcon,
   Link as LinkIcon,
   Moon,
   Sun,
   Target,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Popover, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import type { ThemeMode } from '@/math';
+import type { BaseFnId, ChallengeLevel, ThemeMode } from '@/math';
 import type { LabMode } from '@/state/useLabState';
+import { ExportMenuContent, MobileMenuToggle, MobileNavDrawer } from './TopBarShared';
+import { useTopBarActions } from './useTopBarActions';
 
 export interface TopBarProps {
   mode: LabMode;
   theme: ThemeMode;
+  fn?: BaseFnId;
+  challengeLevel?: ChallengeLevel;
+  challengeStreak?: number;
   onSelectMode: (mode: LabMode) => void;
   onToggleTheme: () => void;
   onCopyShareUrl: () => Promise<boolean>;
@@ -30,225 +31,200 @@ export interface TopBarProps {
 export function TopBar({
   mode,
   theme,
+  fn = 'quad',
+  challengeLevel = 1,
+  challengeStreak = 0,
   onSelectMode,
   onToggleTheme,
   onCopyShareUrl,
   onExportPng,
   onExportSvg,
 }: TopBarProps) {
-  const [shared, setShared] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
-  const [exportFeedback, setExportFeedback] = useState<string | null>(null);
-  const [exportError, setExportError] = useState<string | null>(null);
-  const shareTimerRef = useRef<number | null>(null);
-  const exportTimerRef = useRef<number | null>(null);
+  const actions = useTopBarActions({
+    onCopyShareUrl,
+    onExportPng,
+    onExportSvg,
+  });
 
-  useEffect(() => {
-    return () => {
-      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
-      if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
-    };
-  }, []);
-
-  const handleShare = async () => {
-    const ok = await onCopyShareUrl();
-    if (!ok) return;
-    setShared(true);
-    if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
-    shareTimerRef.current = window.setTimeout(() => setShared(false), 1800);
-  };
-
-  const handlePng = async () => {
-    setExportError(null);
-    try {
-      await onExportPng();
-      setExportFeedback('PNG descargado');
-      if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
-      exportTimerRef.current = window.setTimeout(() => {
-        setExportFeedback(null);
-        setExportOpen(false);
-      }, 900);
-    } catch {
-      setExportError('No se pudo exportar el PNG.');
-    }
-  };
-
-  const handleSvg = () => {
-    setExportError(null);
-    try {
-      onExportSvg();
-      setExportFeedback('SVG descargado');
-      if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
-      exportTimerRef.current = window.setTimeout(() => {
-        setExportFeedback(null);
-        setExportOpen(false);
-      }, 900);
-    } catch {
-      setExportError('No se pudo exportar el SVG.');
-    }
-  };
+  const drawerId = 'nav-drawer';
 
   return (
-    <header className="h-12 shrink-0 border-b border-hairline bg-surface px-2.5 sm:px-4 flex items-center justify-between gap-2">
-      {/* Brand */}
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="h-7 w-7 shrink-0 rounded-md border border-hairline bg-elevated flex items-center justify-center text-ink">
-          <FunctionIcon size={16} weight="bold" aria-hidden="true" />
-        </div>
-        <div className="hidden sm:flex items-baseline gap-2 truncate">
-          <span className="title-4 text-ink tracking-tight">fx lab</span>
-          <span className="hidden md:inline caption-5 text-ink-muted truncate">
-            Transformaciones de funciones
-          </span>
-        </div>
-      </div>
+    <header className="w-full shrink-0 border-b border-hairline bg-surface px-3 py-2 sm:px-4">
+      <div className="flex items-center justify-between gap-2 sm:gap-3">
+        {/* Left: Monogram + Underlined Mode Tabs */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div
+            aria-label="fx lab"
+            className="h-8 w-8 rounded-lg bg-ink text-canvas flex items-center justify-center font-mono caption-3 shrink-0 select-none"
+          >
+            f(x)
+          </div>
 
-      {/* Mode Switcher (Explorar / Desafío) */}
-      <nav
-        aria-label="Modo de laboratorio"
-        role="tablist"
-        className="inline-flex items-center rounded-lg border border-hairline bg-canvas p-0.5 gap-0.5 shrink-0"
-      >
-        <button
-          type="button"
-          role="tab"
-          data-testid="mode-explore"
-          aria-selected={mode === 'explore'}
-          onClick={() => onSelectMode('explore')}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-2 sm:px-2.5 py-1 transition-weighted transition-[color,background-color,border-color] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink select-none ${
-            mode === 'explore'
-              ? 'border-hairline bg-surface caption-3 text-ink'
-              : 'border-transparent caption-4 text-ink-muted hover:text-ink hover:bg-hover/60'
-          }`}
-        >
-          <Compass size={14} weight={mode === 'explore' ? 'bold' : 'regular'} aria-hidden="true" />
-          <span>Explorar</span>
-        </button>
+          <span className="h-6 w-px bg-hairline shrink-0" aria-hidden="true" />
 
-        <button
-          type="button"
-          role="tab"
-          data-testid="mode-challenge"
-          aria-selected={mode === 'challenge'}
-          onClick={() => onSelectMode('challenge')}
-          className={`inline-flex items-center gap-1.5 rounded-md border px-2 sm:px-2.5 py-1 transition-weighted transition-[color,background-color,border-color] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink select-none ${
-            mode === 'challenge'
-              ? 'border-hairline bg-surface caption-3 text-ink'
-              : 'border-transparent caption-4 text-ink-muted hover:text-ink hover:bg-hover/60'
-          }`}
-        >
-          <Target size={14} weight={mode === 'challenge' ? 'bold' : 'regular'} aria-hidden="true" />
-          <span>Desafío</span>
-        </button>
-      </nav>
-
-      {/* Utilities */}
-      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-        <Tooltip delayDuration={180}>
-          <TooltipTrigger asChild>
-            <Button
+          <nav
+            aria-label="Modo de laboratorio"
+            role="tablist"
+            className="inline-flex items-center gap-1 shrink-0"
+          >
+            <button
               type="button"
-              variant="secondary"
-              size="sm"
-              data-testid="btn-share"
-              onClick={handleShare}
-              aria-label={shared ? 'Enlace copiado' : 'Copiar enlace compartible'}
-              className="h-8 px-2 sm:px-2.5 caption-4"
+              role="tab"
+              data-testid="mode-explore"
+              aria-selected={mode === 'explore'}
+              onClick={() => onSelectMode('explore')}
+              className={`relative inline-flex items-center gap-1 rounded-lg px-2 sm:px-3 py-1 whitespace-nowrap transition-[color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink select-none ${
+                mode === 'explore'
+                  ? 'caption-3 text-ink'
+                  : 'caption-4 text-ink-muted hover:text-ink hover:bg-hover'
+              }`}
             >
-              {shared ? (
-                <>
-                  <Check size={15} weight="bold" className="text-param-k" aria-hidden="true" />
-                  <span className="hidden md:inline text-param-k">Copiado</span>
-                </>
-              ) : (
-                <>
-                  <LinkIcon size={15} aria-hidden="true" />
-                  <span className="hidden md:inline">Compartir</span>
-                </>
+              <Compass
+                size={14}
+                weight={mode === 'explore' ? 'bold' : 'regular'}
+                aria-hidden="true"
+              />
+              <span>Explorar</span>
+              {mode === 'explore' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-ink"
+                />
               )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">
-            {shared ? 'Enlace copiado' : 'Copiar enlace'}
-          </TooltipContent>
-        </Tooltip>
-
-        <Popover open={exportOpen} onOpenChange={setExportOpen}>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              data-testid="btn-export"
-              aria-label="Exportar gráfica"
-              className="h-8 px-2 sm:px-2.5 caption-4"
-            >
-              <DownloadSimple size={15} aria-hidden="true" />
-              <span className="hidden md:inline">Exportar</span>
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-64 p-1.5 flex flex-col gap-1">
-            <button
-              type="button"
-              data-testid="export-png-3x"
-              onClick={handlePng}
-              className="flex items-start gap-2.5 rounded-lg border border-transparent p-2 text-left transition-colors duration-200 hover:border-hairline hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink cursor-pointer"
-            >
-              <FileImage size={18} className="mt-0.5 shrink-0 text-ink" aria-hidden="true" />
-              <span className="flex flex-col">
-                <span className="caption-3 text-ink">PNG Alta Resolución (3×)</span>
-                <span className="caption-5 text-ink-muted">
-                  Listo para exámenes y diapositivas
-                </span>
-              </span>
             </button>
 
             <button
               type="button"
-              data-testid="export-svg"
-              onClick={handleSvg}
-              className="flex items-start gap-2.5 rounded-lg border border-transparent p-2 text-left transition-colors duration-200 hover:border-hairline hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink cursor-pointer"
+              role="tab"
+              data-testid="mode-challenge"
+              aria-selected={mode === 'challenge'}
+              onClick={() => onSelectMode('challenge')}
+              className={`relative inline-flex items-center gap-1 rounded-lg px-2 sm:px-3 py-1 whitespace-nowrap transition-[color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink select-none ${
+                mode === 'challenge'
+                  ? 'caption-3 text-ink'
+                  : 'caption-4 text-ink-muted hover:text-ink hover:bg-hover'
+              }`}
             >
-              <FileSvg size={18} className="mt-0.5 shrink-0 text-ink" aria-hidden="true" />
-              <span className="flex flex-col">
-                <span className="caption-3 text-ink">SVG Vectorial</span>
-                <span className="caption-5 text-ink-muted">Gráfico editable sin pérdida</span>
-              </span>
+              <Target
+                size={14}
+                weight={mode === 'challenge' ? 'bold' : 'regular'}
+                aria-hidden="true"
+              />
+              <span>Desafío</span>
+              {mode === 'challenge' && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-ink"
+                />
+              )}
             </button>
+          </nav>
+        </div>
 
-            {exportFeedback && (
-              <div className="px-2 py-1 caption-4 text-param-k flex items-center gap-1.5 border-t border-hairline mt-0.5 pt-1.5">
-                <Check size={13} weight="bold" aria-hidden="true" />
-                <span>{exportFeedback}</span>
-              </div>
-            )}
-            {exportError && (
-              <div
-                role="alert"
-                className="px-2 py-1 caption-5 text-param-a border-t border-hairline mt-0.5 pt-1.5"
+        {/* Right: Utilities (Desktop) */}
+        <div className="hidden sm:flex items-center gap-2 shrink-0">
+          <Tooltip delayDuration={180}>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                data-testid="btn-share"
+                onClick={actions.handleShare}
+                aria-label={actions.shared ? 'Enlace copiado' : 'Copiar enlace compartible'}
+                className="h-8 rounded-lg px-2 caption-4 text-ink"
               >
-                {exportError}
-              </div>
-            )}
-          </PopoverContent>
-        </Popover>
+                {actions.shared ? (
+                  <>
+                    <Check size={15} weight="bold" className="text-param-k" aria-hidden="true" />
+                    <span className="hidden md:inline text-param-k">Copiado</span>
+                  </>
+                ) : (
+                  <>
+                    <LinkIcon size={15} aria-hidden="true" />
+                    <span className="hidden md:inline">Compartir</span>
+                  </>
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              {actions.shared ? 'Enlace copiado' : 'Copiar enlace'}
+            </TooltipContent>
+          </Tooltip>
 
-        <Tooltip delayDuration={180}>
-          <TooltipTrigger asChild>
-            <Button
-              variant="icon"
-              size="icon"
-              onClick={onToggleTheme}
-              aria-label={theme === 'light' ? 'Activar modo oscuro' : 'Activar modo claro'}
+          <Popover open={actions.exportOpen} onOpenChange={actions.setExportOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                data-testid="btn-export"
+                aria-label="Exportar gráfica"
+                className="h-8 rounded-lg px-3 caption-3"
+              >
+                <DownloadSimple size={15} weight="bold" aria-hidden="true" />
+                <span>Exportar</span>
+              </Button>
+            </PopoverTrigger>
+            <ExportMenuContent
+              exportFeedback={actions.exportFeedback}
+              exportError={actions.exportError}
+              onExportPng={actions.handlePng}
+              onExportSvg={actions.handleSvg}
+            />
+          </Popover>
+
+          <span className="h-5 w-px bg-hairline shrink-0" aria-hidden="true" />
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'light' ? 'Activar modo oscuro' : 'Activar modo claro'}
+            className="inline-flex items-center rounded-lg border border-hairline bg-canvas p-0.5 gap-0.5 cursor-pointer transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          >
+            <span
+              className={`h-7 w-7 rounded-md flex items-center justify-center transition-[color,background-color,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                theme === 'light'
+                  ? 'border border-hairline bg-elevated text-ink'
+                  : 'border border-transparent text-ink-muted dark:text-ink/70'
+              }`}
+              aria-hidden="true"
             >
-              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom">
-            {theme === 'light' ? 'Modo oscuro' : 'Modo claro'}
-          </TooltipContent>
-        </Tooltip>
+              <Sun size={14} weight={theme === 'light' ? 'bold' : 'regular'} />
+            </span>
+            <span
+              className={`h-7 w-7 rounded-md flex items-center justify-center transition-[color,background-color,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                theme === 'dark'
+                  ? 'border border-hairline bg-elevated text-ink'
+                  : 'border border-transparent text-ink-muted dark:text-ink/70'
+              }`}
+              aria-hidden="true"
+            >
+              <Moon size={14} weight={theme === 'dark' ? 'bold' : 'regular'} />
+            </span>
+          </button>
+        </div>
+
+        {/* Mobile Toggle */}
+        <MobileMenuToggle
+          open={actions.mobileMenuOpen}
+          controlsId={drawerId}
+          onClick={() => actions.setMobileMenuOpen(!actions.mobileMenuOpen)}
+        />
       </div>
+
+      <MobileNavDrawer
+        id={drawerId}
+        open={actions.mobileMenuOpen}
+        onClose={() => actions.setMobileMenuOpen(false)}
+        mode={mode}
+        theme={theme}
+        fn={fn}
+        challengeLevel={challengeLevel}
+        challengeStreak={challengeStreak}
+        actions={actions}
+        onToggleTheme={onToggleTheme}
+      />
     </header>
   );
 }
