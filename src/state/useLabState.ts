@@ -14,6 +14,7 @@ import {
   generateProceduralChallenge,
   getChallengeSignature,
   getCuratedChallengesByLevel,
+  isTrigFn,
   loadChallengeProgress,
   saveChallengeProgress,
   verifyChallengeMatch,
@@ -330,7 +331,7 @@ export function useLabState(): LabStateController {
       setParams((prev) => {
         const nextH = computeHFromExpandedC(prev.b, c);
         if (nextH === null) return prev;
-        const bounds = fn === 'sin' && piAxisEnabled ? PI_H_BOUNDS : PARAM_BOUNDS.h;
+        const bounds = isTrigFn(fn) && piAxisEnabled ? PI_H_BOUNDS : PARAM_BOUNDS.h;
         const clampedH = cleanZero(clamp(nextH, bounds.min, bounds.max));
         return clampedH === prev.h ? prev : { ...prev, h: clampedH };
       });
@@ -494,7 +495,7 @@ export function useLabState(): LabStateController {
     showGhost,
     colorCoded,
     piAxisEnabled,
-    isPiMode: fn === 'sin' && piAxisEnabled,
+    isPiMode: isTrigFn(fn) && piAxisEnabled,
     showSteps,
     advancedMode,
     equationForm,

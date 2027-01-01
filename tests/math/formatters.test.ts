@@ -6,6 +6,7 @@ import {
   computeHFromExpandedC,
   formatAlgebraicBridgeLatex,
   formatEquationLatex,
+  formatEquationPlainUnicode,
 } from '@/math';
 
 describe('formatEquationLatex', () => {
@@ -114,6 +115,97 @@ describe('formatEquationLatex', () => {
         { piMode: true, includePrefix: false },
       ),
     ).toBe('\\sin(x + \\pi) + 1');
+  });
+
+  it('formats all 8 new base functions cleanly in LaTeX', () => {
+    expect(formatEquationLatex('expE', DEFAULT_PARAMS)).toBe('g(x) = e^x');
+    expect(formatEquationLatex('expE', { a: 3, b: 1, h: 1, k: 0 })).toBe('g(x) = 3e^{x - 1}');
+    expect(formatEquationLatex('expE', { a: -1, b: 1, h: -2, k: 1 })).toBe('g(x) = -e^{x + 2} + 1');
+    expect(formatEquationLatex('expE', { a: 2, b: 0, h: 1, k: 3 })).toBe('g(x) = 5');
+
+    expect(formatEquationLatex('ln', DEFAULT_PARAMS)).toBe('g(x) = \\ln(x)');
+    expect(formatEquationLatex('ln', { a: 0, b: 1, h: 2, k: 1 })).toBe('g(x) = 1 \\quad (x > 2)');
+    expect(formatEquationLatex('ln', { a: 1, b: 0, h: 0, k: 0 })).toBe('g(x) = \\text{No definida}');
+
+    expect(formatEquationLatex('cube', DEFAULT_PARAMS)).toBe('g(x) = x^3');
+    expect(formatEquationLatex('cube', { a: -2, b: 1, h: 1, k: 3 })).toBe('g(x) = -2(x - 1)^3 + 3');
+
+    expect(formatEquationLatex('cbrt', DEFAULT_PARAMS)).toBe('g(x) = \\sqrt[3]{x}');
+    expect(formatEquationLatex('cbrt', { a: 1, b: 1, h: -2, k: 0 })).toBe('g(x) = \\sqrt[3]{x + 2}');
+
+    expect(formatEquationLatex('cos', DEFAULT_PARAMS)).toBe('g(x) = \\cos(x)');
+    expect(formatEquationLatex('cos', { a: 2, b: 0, h: 0, k: 3 })).toBe('g(x) = 5');
+    expect(formatEquationLatex('cos', { a: 1, b: 1, h: Math.PI / 2, k: 0 }, { piMode: true })).toBe(
+      'g(x) = \\cos\\left(x - \\frac{\\pi}{2}\\right)',
+    );
+
+    expect(formatEquationLatex('tan', DEFAULT_PARAMS)).toBe('g(x) = \\tan(x)');
+    expect(formatEquationLatex('tan', { a: 1, b: 1, h: Math.PI / 4, k: 0 }, { piMode: true })).toBe(
+      'g(x) = \\tan\\left(x - \\frac{\\pi}{4}\\right)',
+    );
+
+    expect(formatEquationLatex('inv2', DEFAULT_PARAMS)).toBe('g(x) = \\frac{1}{x^2}');
+    expect(formatEquationLatex('inv2', { a: -2, b: 1, h: 1, k: 3 })).toBe(
+      'g(x) = -\\frac{2}{(x - 1)^2} + 3',
+    );
+    expect(formatEquationLatex('inv2', { a: 0, b: 1, h: 2, k: 1 })).toBe('g(x) = 1 \\quad (x \\neq 2)');
+    expect(formatEquationLatex('inv2', { a: 1, b: 0, h: 2, k: 1 })).toBe('g(x) = \\text{No definida}');
+    expect(formatEquationLatex('tan', { a: 0, b: 1, h: 0, k: 3 })).toBe(
+      'g(x) = 3 \\quad (x \\neq \\frac{\\pi}{2} + n\\pi)',
+    );
+    expect(formatEquationLatex('tan', { a: 0, b: 2, h: 1, k: -1 })).toBe(
+      'g(x) = -1 \\quad (x \\neq 1 + \\frac{\\pi}{4} + \\frac{n\\pi}{2})',
+    );
+
+    expect(formatEquationLatex('poly', DEFAULT_PARAMS)).toBe('g(x) = f(x)');
+    expect(formatEquationLatex('poly', { a: -2, b: 1, h: 1, k: 3 })).toBe('g(x) = -2f(x - 1) + 3');
+  });
+});
+
+describe('formatEquationPlainUnicode', () => {
+  it('produces clean Unicode equations with zero raw LaTeX backslashes', () => {
+    expect(formatEquationPlainUnicode('sqrt', { a: 2, b: 1, h: 1, k: 3 })).toBe(
+      'g(x) = 2√(x − 1) + 3',
+    );
+    expect(formatEquationPlainUnicode('cbrt', { a: 1, b: 1, h: -2, k: 0 })).toBe(
+      'g(x) = ∛(x + 2)',
+    );
+    expect(formatEquationPlainUnicode('inv', { a: 1, b: 1, h: 2, k: 1 })).toBe(
+      'g(x) = 1/(x − 2) + 1',
+    );
+    expect(formatEquationPlainUnicode('inv2', { a: 1, b: 1, h: 2, k: 1 })).toBe(
+      'g(x) = 1/(x − 2)² + 1',
+    );
+    expect(formatEquationPlainUnicode('log2', { a: 1, b: 1, h: -1, k: 0 })).toBe(
+      'g(x) = log₂(x + 1)',
+    );
+    expect(formatEquationPlainUnicode('ln', { a: 1, b: 1, h: 1, k: 0 })).toBe(
+      'g(x) = ln(x − 1)',
+    );
+    expect(formatEquationPlainUnicode('expE', { a: 1, b: 1, h: 1, k: 0 })).toBe(
+      'g(x) = e^(x − 1)',
+    );
+    expect(
+      formatEquationPlainUnicode('tan', { a: 1, b: 1, h: Math.PI / 2, k: 0 }, { piMode: true }),
+    ).toBe('g(x) = tan(x − π/2)');
+    expect(formatEquationPlainUnicode('poly', { a: -2, b: 1, h: 1, k: 3 })).toBe(
+      'g(x) = −2f(x − 1) + 3',
+    );
+    expect(formatEquationPlainUnicode('cos', { a: 2, b: 0, h: 0, k: 3 })).toBe('g(x) = 5');
+    expect(formatEquationPlainUnicode('ln', { a: 1, b: 0, h: 0, k: 0 })).toBe('g(x) = No definida');
+    expect(formatEquationPlainUnicode('sqrt', { a: 0, b: 1, h: 2, k: 3 })).toBe(
+      'g(x) = 3 (x ≥ 2)',
+    );
+    expect(formatEquationPlainUnicode('inv2', { a: 0, b: 1, h: 2, k: 3 })).toBe(
+      'g(x) = 3 (x ≠ 2)',
+    );
+    expect(formatEquationPlainUnicode('tan', { a: 0, b: 1, h: 0, k: 3 })).toBe(
+      'g(x) = 3 (x ≠ π/2 + nπ)',
+    );
+    expect(formatEquationPlainUnicode('tan', { a: 0, b: 2, h: 1, k: -1 })).toBe(
+      'g(x) = −1 (x ≠ 1 + π/4 + nπ/2)',
+    );
+    expect(formatEquationPlainUnicode('tan', { a: 0, b: 1, h: 0, k: 3 })).not.toContain('\\');
   });
 });
 
@@ -228,5 +320,38 @@ describe('expanded vs factored form helpers', () => {
         { form: 'expanded', piMode: true },
       ),
     ).toBe('2x - \\pi = 2(x - \\frac{\\pi}{2}) \\;\\;(h = -\\tfrac{-\\pi}{2} = \\frac{\\pi}{2})');
+  });
+
+  it('formats all 8 new precalculus functions in expanded form for LaTeX and Unicode', () => {
+    const params = { a: 1, b: 2, h: 3, k: 0 };
+    expect(formatEquationLatex('cube', params, { form: 'expanded' })).toBe('g(x) = (2x - 6)^3');
+    expect(formatEquationLatex('cbrt', params, { form: 'expanded' })).toBe('g(x) = \\sqrt[3]{2x - 6}');
+    expect(formatEquationLatex('inv2', params, { form: 'expanded' })).toBe('g(x) = \\frac{1}{(2x - 6)^2}');
+    expect(formatEquationLatex('expE', params, { form: 'expanded' })).toBe('g(x) = e^{2x - 6}');
+    expect(formatEquationLatex('ln', params, { form: 'expanded' })).toBe('g(x) = \\ln(2x - 6)');
+    expect(formatEquationLatex('poly', { a: -2, b: 2, h: 1, k: 3 }, { form: 'expanded' })).toBe(
+      'g(x) = -2f(2x - 2) + 3',
+    );
+    expect(
+      formatEquationLatex('cos', { a: 1, b: 2, h: Math.PI / 2, k: 0 }, { form: 'expanded', piMode: true }),
+    ).toBe('g(x) = \\cos(2x - \\pi)');
+    expect(
+      formatEquationLatex('tan', { a: 1, b: 2, h: -Math.PI / 4, k: 0 }, { form: 'expanded', piMode: true }),
+    ).toBe('g(x) = \\tan\\left(2x + \\frac{\\pi}{2}\\right)');
+
+    expect(formatEquationPlainUnicode('cube', params, { form: 'expanded' })).toBe('g(x) = (2x − 6)³');
+    expect(formatEquationPlainUnicode('cbrt', params, { form: 'expanded' })).toBe('g(x) = ∛(2x − 6)');
+    expect(formatEquationPlainUnicode('inv2', params, { form: 'expanded' })).toBe('g(x) = 1/(2x − 6)²');
+    expect(formatEquationPlainUnicode('expE', params, { form: 'expanded' })).toBe('g(x) = e^(2x − 6)');
+    expect(formatEquationPlainUnicode('ln', params, { form: 'expanded' })).toBe('g(x) = ln(2x − 6)');
+    expect(formatEquationPlainUnicode('poly', { a: -2, b: 2, h: 1, k: 3 }, { form: 'expanded' })).toBe(
+      'g(x) = −2f(2x − 2) + 3',
+    );
+    expect(
+      formatEquationPlainUnicode('cos', { a: 1, b: 2, h: Math.PI / 2, k: 0 }, { form: 'expanded', piMode: true }),
+    ).toBe('g(x) = cos(2x − π)');
+    expect(
+      formatEquationPlainUnicode('tan', { a: 1, b: 2, h: -Math.PI / 4, k: 0 }, { form: 'expanded', piMode: true }),
+    ).toBe('g(x) = tan(2x + π/2)');
   });
 });

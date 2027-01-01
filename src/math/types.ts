@@ -1,4 +1,21 @@
-export type BaseFnId = 'quad' | 'abs' | 'sqrt' | 'exp' | 'sin' | 'inv' | 'log2';
+export type BaseFnId =
+  | 'quad'
+  | 'abs'
+  | 'sqrt'
+  | 'exp'
+  | 'sin'
+  | 'inv'
+  | 'log2'
+  | 'expE'
+  | 'ln'
+  | 'cube'
+  | 'cbrt'
+  | 'cos'
+  | 'tan'
+  | 'inv2'
+  | 'poly';
+
+export type FunctionCategory = 'algebraic' | 'transcendental' | 'graphical';
 
 export type FeatureTier = 'mvp' | 'v15';
 
@@ -80,4 +97,5 @@ export interface BaseFunctionMeta {
   anchorLabel: string;
   tier: FeatureTier;
   plainSymbol: string;
+  category: FunctionCategory;
 }

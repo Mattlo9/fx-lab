@@ -3,7 +3,9 @@ import type {
   AnchorPoint,
   BaseFnId,
   BaseFunctionMeta,
+  FunctionCategory,
   ParamColors,
+  Point2D,
   TransformParams,
   WitnessPointRow,
 } from './types';
@@ -29,7 +31,22 @@ export const PARAM_COLORS_DARK: ParamColors = {
   k: '#4ADE80',
 };
 
+export const POLY_VERTICES: readonly Point2D[] = [
+  { x: -4, y: -1 },
+  { x: -2, y: 2 },
+  { x: 0, y: 0 },
+  { x: 2, y: 1 },
+  { x: 4, y: -2 },
+] as const;
+
+export const FUNCTION_CATEGORIES: readonly { id: FunctionCategory; label: string }[] = [
+  { id: 'algebraic', label: 'Algebraicas' },
+  { id: 'transcendental', label: 'Trascendentes' },
+  { id: 'graphical', label: 'Poligonal' },
+] as const;
+
 export const BASE_FUNCTIONS: readonly BaseFunctionMeta[] = [
+  // Algebraicas (7)
   {
     id: 'quad',
     labelLatex: 'x^2',
@@ -37,6 +54,16 @@ export const BASE_FUNCTIONS: readonly BaseFunctionMeta[] = [
     anchorLabel: 'Vértice',
     tier: 'mvp',
     plainSymbol: 'x²',
+    category: 'algebraic',
+  },
+  {
+    id: 'cube',
+    labelLatex: 'x^3',
+    nameEs: 'Cúbica',
+    anchorLabel: 'Inflexión',
+    tier: 'v15',
+    plainSymbol: 'x³',
+    category: 'algebraic',
   },
   {
     id: 'abs',
@@ -45,6 +72,7 @@ export const BASE_FUNCTIONS: readonly BaseFunctionMeta[] = [
     anchorLabel: 'Vértice',
     tier: 'mvp',
     plainSymbol: '|x|',
+    category: 'algebraic',
   },
   {
     id: 'sqrt',
@@ -53,22 +81,16 @@ export const BASE_FUNCTIONS: readonly BaseFunctionMeta[] = [
     anchorLabel: 'Inicio',
     tier: 'mvp',
     plainSymbol: '√x',
+    category: 'algebraic',
   },
   {
-    id: 'exp',
-    labelLatex: '2^x',
-    nameEs: 'Exponencial',
-    anchorLabel: 'Punto ancla',
-    tier: 'mvp',
-    plainSymbol: '2ˣ',
-  },
-  {
-    id: 'sin',
-    labelLatex: '\\sin(x)',
-    nameEs: 'Seno',
-    anchorLabel: 'Punto medio',
-    tier: 'mvp',
-    plainSymbol: 'sin(x)',
+    id: 'cbrt',
+    labelLatex: '\\sqrt[3]{x}',
+    nameEs: 'Raíz cúbica',
+    anchorLabel: 'Inflexión',
+    tier: 'v15',
+    plainSymbol: '∛x',
+    category: 'algebraic',
   },
   {
     id: 'inv',
@@ -77,6 +99,35 @@ export const BASE_FUNCTIONS: readonly BaseFunctionMeta[] = [
     anchorLabel: 'Centro',
     tier: 'v15',
     plainSymbol: '1/x',
+    category: 'algebraic',
+  },
+  {
+    id: 'inv2',
+    labelLatex: '\\frac{1}{x^2}',
+    nameEs: 'Racional cuadrática',
+    anchorLabel: 'Centro',
+    tier: 'v15',
+    plainSymbol: '1/x²',
+    category: 'algebraic',
+  },
+  // Trascendentes (7)
+  {
+    id: 'exp',
+    labelLatex: '2^x',
+    nameEs: 'Exponencial',
+    anchorLabel: 'Punto ancla',
+    tier: 'mvp',
+    plainSymbol: '2ˣ',
+    category: 'transcendental',
+  },
+  {
+    id: 'expE',
+    labelLatex: 'e^x',
+    nameEs: 'Exponencial natural',
+    anchorLabel: 'Punto ancla',
+    tier: 'v15',
+    plainSymbol: 'eˣ',
+    category: 'transcendental',
   },
   {
     id: 'log2',
@@ -85,11 +136,70 @@ export const BASE_FUNCTIONS: readonly BaseFunctionMeta[] = [
     anchorLabel: 'Punto ancla',
     tier: 'v15',
     plainSymbol: 'log₂(x)',
+    category: 'transcendental',
+  },
+  {
+    id: 'ln',
+    labelLatex: '\\ln(x)',
+    nameEs: 'Logaritmo natural',
+    anchorLabel: 'Punto ancla',
+    tier: 'v15',
+    plainSymbol: 'ln(x)',
+    category: 'transcendental',
+  },
+  {
+    id: 'sin',
+    labelLatex: '\\sin(x)',
+    nameEs: 'Seno',
+    anchorLabel: 'Punto medio',
+    tier: 'mvp',
+    plainSymbol: 'sin(x)',
+    category: 'transcendental',
+  },
+  {
+    id: 'cos',
+    labelLatex: '\\cos(x)',
+    nameEs: 'Coseno',
+    anchorLabel: 'Punto ancla',
+    tier: 'v15',
+    plainSymbol: 'cos(x)',
+    category: 'transcendental',
+  },
+  {
+    id: 'tan',
+    labelLatex: '\\tan(x)',
+    nameEs: 'Tangente',
+    anchorLabel: 'Inflexión',
+    tier: 'v15',
+    plainSymbol: 'tan(x)',
+    category: 'transcendental',
+  },
+  // Poligonal (1)
+  {
+    id: 'poly',
+    labelLatex: 'f(x)',
+    nameEs: 'Poligonal',
+    anchorLabel: 'Referencia',
+    tier: 'v15',
+    plainSymbol: 'f(x)',
+    category: 'graphical',
   },
 ] as const;
 
 export const MVP_FN_IDS: readonly BaseFnId[] = ['quad', 'abs', 'sqrt', 'exp', 'sin'];
-export const ALL_FN_IDS: readonly BaseFnId[] = ['quad', 'abs', 'sqrt', 'exp', 'sin', 'inv', 'log2'];
+export const ALL_FN_IDS: readonly BaseFnId[] = BASE_FUNCTIONS.map((item) => item.id);
+
+export function isTrigFn(fn: BaseFnId): boolean {
+  return fn === 'sin' || fn === 'cos' || fn === 'tan';
+}
+
+export function isUndefinedAtZeroB(fn: BaseFnId): boolean {
+  return fn === 'inv' || fn === 'inv2' || fn === 'log2' || fn === 'ln';
+}
+
+export function hasUnitValueAtZero(fn: BaseFnId): boolean {
+  return fn === 'exp' || fn === 'expE' || fn === 'cos';
+}
 
 export function getFunctionMeta(fn: BaseFnId): BaseFunctionMeta {
   const found = BASE_FUNCTIONS.find((item) => item.id === fn);
@@ -97,6 +207,23 @@ export function getFunctionMeta(fn: BaseFnId): BaseFunctionMeta {
     throw new Error(`Función base desconocida: ${fn}`);
   }
   return found;
+}
+
+function evaluatePoly(u: number): number | null {
+  const minX = POLY_VERTICES[0].x;
+  const maxX = POLY_VERTICES[POLY_VERTICES.length - 1].x;
+  if (u < minX - 1e-9 || u > maxX + 1e-9) return null;
+
+  const clampedU = Math.min(maxX, Math.max(minX, u));
+  for (let i = 0; i < POLY_VERTICES.length - 1; i++) {
+    const p0 = POLY_VERTICES[i];
+    const p1 = POLY_VERTICES[i + 1];
+    if (clampedU >= p0.x && clampedU <= p1.x) {
+      const t = (clampedU - p0.x) / (p1.x - p0.x);
+      return p0.y + t * (p1.y - p0.y);
+    }
+  }
+  return null;
 }
 
 export function evaluateBase(fn: BaseFnId, u: number): number | null {
@@ -107,6 +234,9 @@ export function evaluateBase(fn: BaseFnId, u: number): number | null {
     case 'quad':
       result = u * u;
       break;
+    case 'cube':
+      result = u * u * u;
+      break;
     case 'abs':
       result = Math.abs(u);
       break;
@@ -114,20 +244,45 @@ export function evaluateBase(fn: BaseFnId, u: number): number | null {
       if (u < -1e-12) return null;
       result = Math.sqrt(Math.max(u, 0));
       break;
+    case 'cbrt':
+      result = Math.cbrt(u);
+      break;
     case 'exp':
       result = Math.pow(2, u);
       break;
+    case 'expE':
+      result = Math.exp(u);
+      break;
     case 'sin':
       result = Math.sin(u);
+      break;
+    case 'cos':
+      result = Math.cos(u);
+      break;
+    case 'tan':
+      if (Math.abs(Math.cos(u)) < 1e-10) return null;
+      result = Math.tan(u);
       break;
     case 'inv':
       if (Math.abs(u) < 1e-12) return null;
       result = 1 / u;
       break;
+    case 'inv2':
+      if (Math.abs(u) < 1e-12) return null;
+      result = 1 / (u * u);
+      break;
     case 'log2':
       if (u <= 1e-12) return null;
       result = Math.log2(u);
       break;
+    case 'ln':
+      if (u <= 1e-12) return null;
+      result = Math.log(u);
+      break;
+    case 'poly': {
+      const polyVal = evaluatePoly(u);
+      return polyVal === null ? null : cleanZero(polyVal);
+    }
   }
 
   return Number.isFinite(result) ? cleanZero(result) : null;
@@ -154,7 +309,7 @@ export function evaluateTransformed(
 export function getAnchorPoint(fn: BaseFnId, params: TransformParams): AnchorPoint | null {
   const { a, b, h, k } = params;
 
-  if (isZero(b) && (fn === 'inv' || fn === 'log2')) {
+  if (isZero(b) && isUndefinedAtZeroB(fn)) {
     return null;
   }
 
@@ -168,6 +323,16 @@ export function getAnchorPoint(fn: BaseFnId, params: TransformParams): AnchorPoi
         kind: 'solid',
         draggable: true,
       };
+    case 'cube':
+    case 'cbrt':
+    case 'tan':
+      return {
+        x: cleanZero(h),
+        y: cleanZero(k),
+        label: 'Inflexión',
+        kind: 'solid',
+        draggable: true,
+      };
     case 'sqrt':
       return {
         x: cleanZero(h),
@@ -177,6 +342,8 @@ export function getAnchorPoint(fn: BaseFnId, params: TransformParams): AnchorPoi
         draggable: true,
       };
     case 'exp':
+    case 'expE':
+    case 'cos':
       if (isZero(a)) {
         return {
           x: cleanZero(h),
@@ -202,6 +369,7 @@ export function getAnchorPoint(fn: BaseFnId, params: TransformParams): AnchorPoi
         draggable: true,
       };
     case 'inv':
+    case 'inv2':
       return {
         x: cleanZero(h),
         y: cleanZero(k),
@@ -210,6 +378,7 @@ export function getAnchorPoint(fn: BaseFnId, params: TransformParams): AnchorPoi
         draggable: true,
       };
     case 'log2':
+    case 'ln':
       if (isZero(a)) {
         return {
           x: cleanZero(h),
@@ -226,12 +395,32 @@ export function getAnchorPoint(fn: BaseFnId, params: TransformParams): AnchorPoi
         kind: 'solid',
         draggable: true,
       };
+    case 'poly':
+      return {
+        x: cleanZero(h),
+        y: cleanZero(k),
+        label: 'Referencia',
+        kind: 'solid',
+        draggable: true,
+      };
   }
 }
 
-const WITNESS_BASE_POINTS: Record<BaseFnId, readonly { x: number; y: number }[]> = {
+interface WitnessBasePoint {
+  x: number;
+  y: number;
+  xLabel?: string;
+  yLabel?: string;
+}
+
+const WITNESS_BASE_POINTS: Record<BaseFnId, readonly WitnessBasePoint[]> = {
   quad: [
     { x: -1, y: 1 },
+    { x: 0, y: 0 },
+    { x: 1, y: 1 },
+  ],
+  cube: [
+    { x: -1, y: -1 },
     { x: 0, y: 0 },
     { x: 1, y: 1 },
   ],
@@ -245,26 +434,57 @@ const WITNESS_BASE_POINTS: Record<BaseFnId, readonly { x: number; y: number }[]>
     { x: 1, y: 1 },
     { x: 4, y: 2 },
   ],
+  cbrt: [
+    { x: -1, y: -1 },
+    { x: 0, y: 0 },
+    { x: 1, y: 1 },
+  ],
   exp: [
     { x: -1, y: 0.5 },
     { x: 0, y: 1 },
     { x: 1, y: 2 },
+  ],
+  expE: [
+    { x: -1, y: Math.exp(-1), yLabel: '1/e' },
+    { x: 0, y: 1, yLabel: '1' },
+    { x: 1, y: Math.exp(1), yLabel: 'e' },
   ],
   sin: [
     { x: 0, y: 0 },
     { x: Math.PI / 2, y: 1 },
     { x: Math.PI, y: 0 },
   ],
+  cos: [
+    { x: 0, y: 1 },
+    { x: Math.PI / 2, y: 0 },
+    { x: Math.PI, y: -1 },
+  ],
+  tan: [
+    { x: -Math.PI / 4, y: -1 },
+    { x: 0, y: 0 },
+    { x: Math.PI / 4, y: 1 },
+  ],
   inv: [
     { x: -1, y: -1 },
     { x: 1, y: 1 },
     { x: 2, y: 0.5 },
+  ],
+  inv2: [
+    { x: -1, y: 1 },
+    { x: 1, y: 1 },
+    { x: 2, y: 0.25 },
   ],
   log2: [
     { x: 0.5, y: -1 },
     { x: 1, y: 0 },
     { x: 2, y: 1 },
   ],
+  ln: [
+    { x: Math.exp(-1), y: -1, xLabel: '1/e' },
+    { x: 1, y: 0, xLabel: '1' },
+    { x: Math.exp(1), y: 1, xLabel: 'e' },
+  ],
+  poly: POLY_VERTICES,
 };
 
 export function getWitnessPoints(
@@ -274,15 +494,17 @@ export function getWitnessPoints(
 ): WitnessPointRow[] {
   const { a, b, h, k } = params;
   const basePoints = WITNESS_BASE_POINTS[fn];
+  const trig = isTrigFn(fn);
 
   return basePoints.map((base) => {
-    const baseXLabel = fn === 'sin' ? formatPiPlain(base.x) : formatNumber(base.x);
-    const baseYLabel = formatNumber(base.y);
+    const basePoint: Point2D = { x: base.x, y: base.y };
+    const baseXLabel = base.xLabel ?? (trig ? formatPiPlain(base.x) : formatNumber(base.x));
+    const baseYLabel = base.yLabel ?? formatNumber(base.y);
 
     if (isZero(b)) {
-      if (fn === 'inv' || fn === 'log2' || !isZero(base.x)) {
+      if (isUndefinedAtZeroB(fn) || !isZero(base.x)) {
         return {
-          base,
+          base: basePoint,
           transformed: null,
           baseXLabel,
           baseYLabel,
@@ -293,11 +515,11 @@ export function getWitnessPoints(
       const ty = cleanZero(a * base.y + k);
       const tx = cleanZero(h);
       return {
-        base,
+        base: basePoint,
         transformed: { x: tx, y: ty },
         baseXLabel,
         baseYLabel,
-        transformedXLabel: piMode && fn === 'sin' ? formatPiPlain(tx) : formatNumber(tx),
+        transformedXLabel: piMode && trig ? formatPiPlain(tx) : formatNumber(tx),
         transformedYLabel: formatNumber(ty),
       };
     }
@@ -305,11 +527,11 @@ export function getWitnessPoints(
     const tx = cleanZero(base.x / b + h);
     const ty = cleanZero(a * base.y + k);
     return {
-      base,
+      base: basePoint,
       transformed: { x: tx, y: ty },
       baseXLabel,
       baseYLabel,
-      transformedXLabel: piMode && fn === 'sin' ? formatPiPlain(tx) : formatNumber(tx),
+      transformedXLabel: piMode && trig ? formatPiPlain(tx) : formatNumber(tx),
       transformedYLabel: formatNumber(ty),
     };
   });

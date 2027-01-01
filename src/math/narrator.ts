@@ -1,3 +1,4 @@
+import { hasUnitValueAtZero, isTrigFn, isUndefinedAtZeroB } from './functions';
 import { cleanZero, formatNumber, formatPiPlain, isClose, isZero } from './numbers';
 import type { BaseFnId, TransformParams } from './types';
 
@@ -27,8 +28,9 @@ export function describeTransformations(
 ): string {
   const { piMode = false } = options;
   const { a, b, h, k } = params;
+  const trig = isTrigFn(fn);
 
-  if (isZero(b) && (fn === 'inv' || fn === 'log2')) {
+  if (isZero(b) && isUndefinedAtZeroB(fn)) {
     return 'Función no definida para b = 0.';
   }
 
@@ -37,16 +39,21 @@ export function describeTransformations(
     let restriction = '';
     if (fn === 'sqrt' && !isZero(b)) {
       restriction = b > 0 ? ` para x ≥ ${formatNumber(h)}` : ` para x ≤ ${formatNumber(h)}`;
-    } else if (fn === 'log2' && !isZero(b)) {
+    } else if ((fn === 'log2' || fn === 'ln') && !isZero(b)) {
       restriction = b > 0 ? ` para x > ${formatNumber(h)}` : ` para x < ${formatNumber(h)}`;
-    } else if (fn === 'inv' && !isZero(b)) {
+    } else if ((fn === 'inv' || fn === 'inv2') && !isZero(b)) {
       restriction = ` con hueco en x = ${formatNumber(h)}`;
+    } else if (fn === 'tan' && !isZero(b)) {
+      restriction = ' con huecos periódicos';
+    } else if (fn === 'poly' && !isZero(b)) {
+      const halfSpan = 4 / Math.abs(b);
+      restriction = ` sobre [${formatNumber(cleanZero(h - halfSpan))}, ${formatNumber(cleanZero(h + halfSpan))}]`;
     }
     return `${base}${restriction}.`;
   }
 
   if (isZero(b)) {
-    const constVal = fn === 'exp' ? cleanZero(a + k) : cleanZero(k);
+    const constVal = hasUnitValueAtZero(fn) ? cleanZero(a + k) : cleanZero(k);
     return `Función constante en y = ${formatNumber(constVal)} al anular b.`;
   }
 
@@ -62,8 +69,9 @@ export function describeTransformations(
     clauses.push('reflejada respecto al eje Y');
   }
   if (!isClose(absB, 1)) {
-    const periodSuffix =
-      fn === 'sin' ? ` (periodo ${formatPiPlain((2 * Math.PI) / absB)})` : '';
+    const periodSuffix = trig
+      ? ` (periodo ${formatPiPlain(((fn === 'tan' ? 1 : 2) * Math.PI) / absB)})`
+      : '';
     if (absB > 1) {
       clauses.push(`comprimida horizontalmente por factor ${formatNumber(absB)}${periodSuffix}`);
     } else {
@@ -88,13 +96,13 @@ export function describeTransformations(
   const hasH = !isZero(h);
   const hasK = !isZero(k);
   if (hasH && hasK) {
-    const hDesc = formatShiftAmount(Math.abs(h), piMode && fn === 'sin');
+    const hDesc = formatShiftAmount(Math.abs(h), piMode && trig);
     const kDesc = formatShiftAmount(Math.abs(k), false);
     const hDir = h > 0 ? 'derecha' : 'izquierda';
     const kDir = k > 0 ? 'arriba' : 'abajo';
     clauses.push(`desplazada ${hDesc} a la ${hDir} y ${kDesc} hacia ${kDir}`);
   } else if (hasH) {
-    const hDesc = formatShiftAmount(Math.abs(h), piMode && fn === 'sin');
+    const hDesc = formatShiftAmount(Math.abs(h), piMode && trig);
     const hDir = h > 0 ? 'derecha' : 'izquierda';
     clauses.push(`desplazada ${hDesc} a la ${hDir}`);
   } else if (hasK) {

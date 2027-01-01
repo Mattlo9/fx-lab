@@ -12,9 +12,10 @@ import { exportGraphAsPng, exportGraphAsSvg } from '@/lib/exportGraph';
 import {
   BASE_FUNCTIONS,
   describeTransformations,
-  formatEquationLatex,
+  formatEquationPlainUnicode,
   getWitnessPoints,
   isClose,
+  isTrigFn,
 } from '@/math';
 import { useLabState } from '@/state/useLabState';
 
@@ -59,8 +60,7 @@ export default function App() {
   const buildExportOptions = useCallback(
     () => ({
       theme: lab.theme,
-      titleText: formatEquationLatex(lab.fn, lab.params, {
-        colorCoded: false,
+      titleText: formatEquationPlainUnicode(lab.fn, lab.params, {
         piMode: lab.isPiMode,
         form: lab.equationForm,
       }),
@@ -124,7 +124,7 @@ export default function App() {
               showGhost={lab.showGhost}
               colorCoded={lab.colorCoded}
               piMode={lab.isPiMode}
-              isSinFn={lab.fn === 'sin'}
+              isTrigFn={isTrigFn(lab.fn)}
               showSteps={lab.showSteps}
               witnessRows={witnessRows}
               hoveredWitnessIndex={lab.hoveredWitnessIndex}

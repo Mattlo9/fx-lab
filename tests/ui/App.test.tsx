@@ -1,8 +1,28 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
+import { FunctionSelector } from '@/components/inspector/FunctionSelector';
+
+function selectCategory(categoryId: 'algebraic' | 'transcendental' | 'graphical') {
+  fireEvent.click(screen.getByTestId(`fn-category-${categoryId}`));
+}
 
 function selectFunctionTab(name: string) {
+  const existing = screen.queryByRole('tab', { name });
+  if (!existing) {
+    if (
+      ['Exponencial', 'Exponencial natural', 'Logarítmica', 'Logaritmo natural', 'Seno', 'Coseno', 'Tangente'].includes(
+        name,
+      )
+    ) {
+      selectCategory('transcendental');
+    } else if (name === 'Poligonal') {
+      selectCategory('graphical');
+      return;
+    } else {
+      selectCategory('algebraic');
+    }
+  }
   const tab = screen.getByRole('tab', { name });
   fireEvent.pointerDown(tab, { button: 0, ctrlKey: false });
   fireEvent.mouseDown(tab, { button: 0, ctrlKey: false });
@@ -21,11 +41,13 @@ describe('App V2 Classroom lab', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('renders all 7 base functions (MVP + V1.5) and default quadratic equation', () => {
+  it('renders categorized function selector (7 algebraic, 7 transcendental, 1 polygonal) and default quadratic equation', () => {
     render(<App />);
 
     const fnList = screen.getByRole('tablist', { name: 'Selector de función base' });
     expect(within(fnList).getAllByRole('tab')).toHaveLength(7);
+    expect(screen.getByTestId('fn-category-algebraic')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('active-fn-name')).toHaveTextContent('Cuadrática');
     expect(screen.getByRole('tab', { name: 'Cuadrática' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('img', { name: 'g(x) = x^2' })).toBeInTheDocument();
     expect(screen.getByTestId('natural-language-summary')).toHaveTextContent(
@@ -33,6 +55,30 @@ describe('App V2 Classroom lab', () => {
     );
     expect(screen.getByTestId('ghost-curve')).toBeInTheDocument();
     expect(screen.getByTestId('transformed-curve')).toBeInTheDocument();
+
+    selectCategory('transcendental');
+    const transList = screen.getByRole('tablist', { name: 'Selector de función base' });
+    expect(within(transList).getAllByRole('tab')).toHaveLength(7);
+
+    selectCategory('graphical');
+    expect(screen.getByTestId('poly-reference-card')).toBeInTheDocument();
+    expect(screen.getByTestId('active-fn-name')).toHaveTextContent('Poligonal');
+    expect(screen.getByRole('img', { name: 'g(x) = f(x)' })).toBeInTheDocument();
+    const witnessTable = screen.getByTestId('witness-points-table');
+    expect(within(witnessTable).getAllByRole('button')).toHaveLength(5);
+  });
+
+  it('activates pi axis for sin, cos, and tan and renders multiple vertical asymptote legend for tan', () => {
+    render(<App />);
+
+    expect(screen.queryByTestId('toggle-pi-axis')).not.toBeInTheDocument();
+    selectFunctionTab('Coseno');
+    expect(screen.getByTestId('toggle-pi-axis')).toHaveAttribute('aria-pressed', 'true');
+
+    selectFunctionTab('Tangente');
+    expect(screen.getByTestId('toggle-pi-axis')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByTestId('asymptote-x').length).toBeGreaterThan(1);
+    expect(screen.getByText('asínt. v.')).toBeInTheDocument();
   });
 
   it('toggles synchronized color coding in the live KaTeX equation', () => {
@@ -139,13 +185,14 @@ describe('App V2 Classroom lab', () => {
     expect(domImgPos.getAttribute('aria-label')).toMatch(/Dominio:.*\[.*0.*\\infty\)/);
   });
 
-  it('hydrates initial lab state from shareable URL query params', () => {
-    window.history.replaceState(null, '', '/?fn=sqrt&a=-1&h=2&k=3&steps=1');
+  it('hydrates initial lab state from shareable URL query params and syncs category', () => {
+    window.history.replaceState(null, '', '/?fn=ln&a=2&h=1&k=3&steps=1');
     render(<App />);
 
-    expect(screen.getByRole('tab', { name: 'Raíz cuadrada' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('param-badge-a')).toHaveTextContent('-1.0');
-    expect(screen.getByTestId('param-badge-h')).toHaveTextContent('2.0');
+    expect(screen.getByTestId('fn-category-transcendental')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('tab', { name: 'Logaritmo natural' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('param-badge-a')).toHaveTextContent('2.0');
+    expect(screen.getByTestId('param-badge-h')).toHaveTextContent('1.0');
     expect(screen.getByTestId('param-badge-k')).toHaveTextContent('3.0');
     expect(screen.getByTestId('toggle-steps')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('step-curve-horizontal')).toBeInTheDocument();
@@ -228,6 +275,19 @@ describe('App V2 Classroom lab', () => {
 
     fireEvent.click(screen.getByTestId('btn-random-challenge'));
     expect(screen.getByTestId('challenge-status')).toHaveTextContent('Iguala la curva Meta');
+  });
+
+  it('re-syncs FunctionSelector category when value changes externally within the same category', () => {
+    const { rerender } = render(<FunctionSelector value="cube" onChange={() => {}} />);
+    expect(screen.getByTestId('fn-category-algebraic')).toHaveAttribute('aria-pressed', 'true');
+
+    // User browses Transcendental without picking a function
+    selectCategory('transcendental');
+    expect(screen.getByTestId('fn-category-transcendental')).toHaveAttribute('aria-pressed', 'true');
+
+    // External update switches cube -> quad (still algebraic)
+    rerender(<FunctionSelector value="quad" onChange={() => {}} />);
+    expect(screen.getByTestId('fn-category-algebraic')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('toggles factored vs expanded form, shows algebraic bridge, and edits c bidirectionally', () => {
@@ -324,6 +384,13 @@ describe('App V2 Classroom lab', () => {
     const cSliderSinHalf = getCSliderThumb();
     expect(Number(cSliderSinHalf.getAttribute('aria-valuemin'))).toBeCloseTo(-Math.PI, 5);
     expect(Number(cSliderSinHalf.getAttribute('aria-valuemax'))).toBeCloseTo(Math.PI, 5);
+
+    // Verify piMode expanded clamping works for cos and tan via isTrigFn
+    selectFunctionTab('Tangente');
+    setParamViaBadge('b', '2');
+    setParamViaBadge('c', '-pi');
+    expect(screen.getByText('h = π/2')).toBeInTheDocument();
+    expect(screen.getByTestId('param-badge-c')).toHaveTextContent('-π');
   });
 
   it('copies expanded plain LaTeX and enforces factored form when adv=0 in URL', () => {
