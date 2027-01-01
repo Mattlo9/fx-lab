@@ -130,6 +130,33 @@ describe('verifyChallengeMatch', () => {
     );
     expect(zeroA.matched).toBe(false);
   });
+
+  it('supports tan periodic equivalence and rejects mismatched poles or new functions', () => {
+    const tanPeriod = verifyChallengeMatch(
+      'tan',
+      { a: 1, b: 1, h: Math.PI, k: 0 },
+      'tan',
+      { a: 1, b: 1, h: 0, k: 0 },
+    );
+    expect(tanPeriod.matched).toBe(true);
+
+    const tanShift = verifyChallengeMatch(
+      'tan',
+      { a: 1, b: 1, h: Math.PI / 4, k: 0 },
+      'tan',
+      { a: 1, b: 1, h: 0, k: 0 },
+    );
+    expect(tanShift.matched).toBe(false);
+    expect(tanShift.domainMatches).toBe(false);
+
+    const cosToSin = verifyChallengeMatch(
+      'sin',
+      { a: 1, b: 1, h: -Math.PI / 2, k: 0 },
+      'cos',
+      { a: 1, b: 1, h: 0, k: 0 },
+    );
+    expect(cosToSin.matched).toBe(true);
+  });
 });
 
 describe('challenge persistence', () => {

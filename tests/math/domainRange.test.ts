@@ -51,6 +51,39 @@ const DOMAIN_RANGE_MATRIX: MatrixCase[] = [
   { label: 'log2 a=0 b>0', fn: 'log2', params: { a: 0, b: 1, h: 4, k: 3 }, domain: '(4, \\infty)', range: '\\{3\\}', isConstant: true },
   { label: 'log2 a=0 b<0', fn: 'log2', params: { a: 0, b: -1, h: 4, k: 3 }, domain: '(-\\infty, 4)', range: '\\{3\\}', isConstant: true },
   { label: 'log2 b=0', fn: 'log2', params: { a: 2, b: 0, h: 4, k: 3 }, domain: '\\emptyset', range: '\\emptyset', isEmpty: true },
+  // cube & cbrt
+  { label: 'cube normal', fn: 'cube', params: { a: -2, b: 1, h: 1, k: 3 }, domain: '(-\\infty, \\infty)', range: '(-\\infty, \\infty)' },
+  { label: 'cube a=0', fn: 'cube', params: { a: 0, b: 1, h: 1, k: 3 }, domain: '(-\\infty, \\infty)', range: '\\{3\\}', isConstant: true },
+  { label: 'cbrt normal', fn: 'cbrt', params: { a: 2, b: -1, h: -2, k: 1 }, domain: '(-\\infty, \\infty)', range: '(-\\infty, \\infty)' },
+  { label: 'cbrt b=0', fn: 'cbrt', params: { a: 2, b: 0, h: -2, k: 1 }, domain: '(-\\infty, \\infty)', range: '\\{1\\}', isConstant: true },
+  // expE
+  { label: 'expE a>0', fn: 'expE', params: { a: 2, b: 1, h: 1, k: -2 }, domain: '(-\\infty, \\infty)', range: '(-2, \\infty)' },
+  { label: 'expE a<0', fn: 'expE', params: { a: -1, b: 1, h: 1, k: 4 }, domain: '(-\\infty, \\infty)', range: '(-\\infty, 4)' },
+  { label: 'expE b=0', fn: 'expE', params: { a: 2, b: 0, h: 1, k: 3 }, domain: '(-\\infty, \\infty)', range: '\\{5\\}', isConstant: true },
+  // ln
+  { label: 'ln a>0 b>0', fn: 'ln', params: { a: 1, b: 1, h: 2, k: -1 }, domain: '(2, \\infty)', range: '(-\\infty, \\infty)' },
+  { label: 'ln a<0 b<0', fn: 'ln', params: { a: -1, b: -2, h: 3, k: 1 }, domain: '(-\\infty, 3)', range: '(-\\infty, \\infty)' },
+  { label: 'ln b=0', fn: 'ln', params: { a: 1, b: 0, h: 3, k: 1 }, domain: '\\emptyset', range: '\\emptyset', isEmpty: true },
+  // cos
+  { label: 'cos normal', fn: 'cos', params: { a: -2, b: 1, h: 0, k: 3 }, domain: '(-\\infty, \\infty)', range: '[1, 5]' },
+  { label: 'cos a=0', fn: 'cos', params: { a: 0, b: 1, h: 0, k: 3 }, domain: '(-\\infty, \\infty)', range: '\\{3\\}', isConstant: true },
+  { label: 'cos b=0 (cos(0)=1)', fn: 'cos', params: { a: 2, b: 0, h: 0, k: 3 }, domain: '(-\\infty, \\infty)', range: '\\{5\\}', isConstant: true },
+  // tan
+  { label: 'tan identity', fn: 'tan', params: { a: 1, b: 1, h: 0, k: 0 }, domain: '\\mathbb{R} \\setminus \\left\\{\\frac{\\pi}{2} + n\\pi\\right\\}', range: '(-\\infty, \\infty)' },
+  { label: 'tan b=2', fn: 'tan', params: { a: 1, b: 2, h: 0, k: 0 }, domain: '\\mathbb{R} \\setminus \\left\\{\\frac{\\pi}{4} + \\frac{n\\pi}{2}\\right\\}', range: '(-\\infty, \\infty)' },
+  { label: 'tan shifted h=1 b=1', fn: 'tan', params: { a: 2, b: 1, h: 1, k: -1 }, domain: '\\mathbb{R} \\setminus \\left\\{1 + \\frac{\\pi}{2} + n\\pi\\right\\}', range: '(-\\infty, \\infty)' },
+  { label: 'tan a=0', fn: 'tan', params: { a: 0, b: 1, h: 0, k: 3 }, domain: '\\mathbb{R} \\setminus \\left\\{\\frac{\\pi}{2} + n\\pi\\right\\}', range: '\\{3\\}', isConstant: true },
+  { label: 'tan b=0', fn: 'tan', params: { a: 2, b: 0, h: 0, k: 3 }, domain: '(-\\infty, \\infty)', range: '\\{3\\}', isConstant: true },
+  // inv2
+  { label: 'inv2 a>0', fn: 'inv2', params: { a: 1, b: 1, h: 2, k: -3 }, domain: '(-\\infty, 2) \\cup (2, \\infty)', range: '(-3, \\infty)' },
+  { label: 'inv2 a<0', fn: 'inv2', params: { a: -2, b: 1, h: -1, k: 4 }, domain: '(-\\infty, -1) \\cup (-1, \\infty)', range: '(-\\infty, 4)' },
+  { label: 'inv2 a=0', fn: 'inv2', params: { a: 0, b: 1, h: 2, k: -3 }, domain: '(-\\infty, 2) \\cup (2, \\infty)', range: '\\{-3\\}', isConstant: true },
+  { label: 'inv2 b=0', fn: 'inv2', params: { a: 1, b: 0, h: 2, k: -3 }, domain: '\\emptyset', range: '\\emptyset', isEmpty: true },
+  // poly
+  { label: 'poly identity', fn: 'poly', params: { a: 1, b: 1, h: 0, k: 0 }, domain: '[-4, 4]', range: '[-2, 2]' },
+  { label: 'poly transformed', fn: 'poly', params: { a: -2, b: 2, h: 1, k: 3 }, domain: '[-1, 3]', range: '[-1, 7]' },
+  { label: 'poly a=0', fn: 'poly', params: { a: 0, b: 2, h: 1, k: 3 }, domain: '[-1, 3]', range: '\\{3\\}', isConstant: true },
+  { label: 'poly b=0', fn: 'poly', params: { a: 2, b: 0, h: 1, k: 3 }, domain: '(-\\infty, \\infty)', range: '\\{3\\}', isConstant: true },
 ];
 
 describe('computeDomainRange', () => {

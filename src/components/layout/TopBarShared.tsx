@@ -8,19 +8,9 @@ import {
   Sun,
 } from '@phosphor-icons/react';
 import { PopoverContent } from '@/components/ui/popover';
-import type { BaseFnId, ChallengeLevel, ThemeMode } from '@/math';
+import { getFunctionMeta, type BaseFnId, type ChallengeLevel, type ThemeMode } from '@/math';
 import type { LabMode } from '@/state/useLabState';
 import type { TopBarActionsController } from './useTopBarActions';
-
-export const FN_MONO_LABELS: Record<BaseFnId, string> = {
-  quad: 'x²',
-  abs: '|x|',
-  sqrt: '√x',
-  exp: '2ˣ',
-  sin: 'sin(x)',
-  inv: '1/x',
-  log2: 'log₂(x)',
-};
 
 export interface ExportMenuContentProps {
   exportFeedback: string | null;
@@ -212,7 +202,7 @@ export function MobileNavDrawer({
             </span>
             {mode === 'explore' ? (
               <span className="font-mono caption-3 text-ink tabular-nums">
-                f(x) = {FN_MONO_LABELS[fn]}
+                f(x) = {getFunctionMeta(fn).plainSymbol}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 font-mono caption-3 text-ink tabular-nums">

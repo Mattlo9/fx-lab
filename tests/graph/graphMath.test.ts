@@ -82,10 +82,24 @@ describe('graphMath', () => {
       k: 5,
     });
 
-    // log2 anchor sits at (h + 1/b, k) when a != 0 and b != 0
+    // log2 and ln anchor sit at (h + 1/b, k) when a != 0 and b != 0
     expect(anchorPositionToHK('log2', { a: 1, b: 2, h: 0, k: 0 }, 2.5, -2)).toEqual({
       h: 2,
       k: -2,
+    });
+    expect(anchorPositionToHK('ln', { a: 1, b: 2, h: 0, k: 0 }, 2.5, -2)).toEqual({
+      h: 2,
+      k: -2,
+    });
+
+    // expE and cos anchor sit at (h, a + k) when a != 0
+    expect(anchorPositionToHK('expE', { a: 2, b: 1, h: 0, k: 0 }, 1.1, 4.9)).toEqual({
+      h: 1,
+      k: 3,
+    });
+    expect(anchorPositionToHK('cos', { a: 2, b: 1, h: 0, k: 0 }, 0.1, 3.1)).toEqual({
+      h: 0,
+      k: 1,
     });
   });
 

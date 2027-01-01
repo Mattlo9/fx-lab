@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { getAsymptotes, sampleFunction, type Viewport } from '@/math';
+import {
+  DEFAULT_PARAMS,
+  POLY_VERTICES,
+  getAsymptotes,
+  getTanPoles,
+  sampleFunction,
+  type Viewport,
+} from '@/math';
 
 const DEFAULT_VIEWPORT: Viewport = { xMin: -10, xMax: 10, yMin: -10, yMax: 10 };
 
@@ -68,5 +75,74 @@ describe('sampleFunction', () => {
     ]);
     expect(getAsymptotes('exp', { a: 0, b: 1, h: 0, k: -3 })).toEqual([]);
     expect(getAsymptotes('exp', { a: 2, b: 0, h: 0, k: -3 })).toEqual([]);
+    expect(getAsymptotes('expE', { a: 2, b: 1, h: 0, k: -3 })).toEqual([
+      { axis: 'y', value: -3, param: 'k', labelLatex: 'y = -3' },
+    ]);
+    expect(getAsymptotes('ln', { a: 1, b: 1, h: 2, k: 0 })).toEqual([
+      { axis: 'x', value: 2, param: 'h', labelLatex: 'x = 2' },
+    ]);
+    expect(getAsymptotes('inv2', { a: 1, b: 1, h: -1, k: 2 })).toEqual([
+      { axis: 'x', value: -1, param: 'h', labelLatex: 'x = -1' },
+      { axis: 'y', value: 2, param: 'k', labelLatex: 'y = 2' },
+    ]);
+  });
+
+  it('splits tan into branches across periodic poles without crossing any asymptote', () => {
+    const vp: Viewport = { xMin: -6, xMax: 6, yMin: -10, yMax: 10 };
+    const sampled = sampleFunction('tan', DEFAULT_PARAMS, vp, 360, true);
+    const poles = getTanPoles(DEFAULT_PARAMS, vp.xMin, vp.xMax);
+
+    expect(poles.length).toBeGreaterThanOrEqual(4);
+    expect(sampled.asymptotes.map((a) => a.labelLatex)).toContain('x = π/2');
+    expect(sampled.asymptotes.map((a) => a.labelLatex)).toContain('x = -π/2');
+
+    // Every segment must lie strictly inside one open interval between consecutive poles
+    for (const segment of sampled.segments) {
+      for (const pole of poles) {
+        const hasLeft = segment.some((p) => p.x < pole);
+        const hasRight = segment.some((p) => p.x > pole);
+        expect(hasLeft && hasRight).toBe(false);
+      }
+    }
+  });
+
+  it('adds dense samples near the vertical tangent of cbrt(x) at x = h', () => {
+    const sampled = sampleFunction('cbrt', { a: 1, b: 1, h: 2, k: -1 }, DEFAULT_VIEWPORT);
+    const xs = sampled.segments.flat().map((p) => p.x);
+    expect(xs.some((x) => Math.abs(x - 2) < 1e-6)).toBe(true);
+    expect(xs.some((x) => Math.abs(x - (2 + 1e-4)) < 1e-5)).toBe(true);
+    expect(xs.some((x) => Math.abs(x - (2 - 1e-4)) < 1e-5)).toBe(true);
+  });
+
+  it('includes all transformed vertices and both closed endpoints for poly', () => {
+    const params = { a: 2, b: 1, h: 1, k: -1 };
+    const sampled = sampleFunction('poly', params, DEFAULT_VIEWPORT);
+    const allPts = sampled.segments.flat();
+
+    for (const v of POLY_VERTICES) {
+      const tx = v.x / params.b + params.h;
+      const ty = params.a * v.y + params.k;
+      const match = allPts.find((p) => Math.abs(p.x - tx) < 1e-6);
+      expect(match).toBeDefined();
+      expect(match?.y).toBeCloseTo(ty, 6);
+    }
+
+    expect(sampled.closedPoints).toEqual([
+      { x: -3, y: -3 },
+      { x: 5, y: -5 },
+    ]);
+  });
+
+  it('splits inv2 at x = h and emits open holes for tan when a = 0', () => {
+    const inv2Sampled = sampleFunction('inv2', { a: 1, b: 1, h: 1, k: 0 }, DEFAULT_VIEWPORT);
+    expect(inv2Sampled.segments.length).toBeGreaterThanOrEqual(2);
+    for (const segment of inv2Sampled.segments) {
+      expect(segment.every((p) => p.x < 1) || segment.every((p) => p.x > 1)).toBe(true);
+    }
+
+    const tanZero = sampleFunction('tan', { a: 0, b: 1, h: 0, k: 2 }, { xMin: -5, xMax: 5, yMin: -5, yMax: 5 });
+    expect(tanZero.asymptotes).toEqual([]);
+    expect(tanZero.openPoints.length).toBeGreaterThanOrEqual(2);
+    expect(tanZero.openPoints.every((p) => p.y === 2)).toBe(true);
   });
 });

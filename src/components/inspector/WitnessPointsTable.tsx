@@ -38,7 +38,7 @@ export function WitnessPointsTable({
 
   return (
     <article
-      aria-label="Tabla de 3 puntos testigo"
+      aria-label={`Tabla de ${rows.length} puntos testigo`}
       data-testid="witness-points-table"
       className="rounded-lg border border-hairline bg-elevated p-2.5 flex flex-col gap-1.5"
     >

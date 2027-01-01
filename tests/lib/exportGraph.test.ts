@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { THEME_EXPORT_TOKENS, buildStandaloneSvgString } from '@/lib/exportGraph';
+import { formatEquationPlainUnicode } from '@/math';
 
 describe('exportGraph', () => {
   it('resolves CSS variables into concrete hex colors for light and dark exports', () => {
@@ -42,5 +43,23 @@ describe('exportGraph', () => {
     });
     expect(xml).toContain('a &lt; 0 &amp; b &gt; 0');
     expect(xml).toContain('&quot;Prueba&quot;');
+  });
+
+  it('embeds clean Unicode equation titles without raw LaTeX backslashes', () => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 600 400');
+
+    const title = formatEquationPlainUnicode(
+      'tan',
+      { a: 1, b: 1, h: Math.PI / 2, k: 0 },
+      { piMode: true },
+    );
+    const xml = buildStandaloneSvgString(svg, {
+      theme: 'light',
+      titleText: title,
+    });
+    expect(xml).toContain('g(x) = tan(x − π/2)');
+    expect(xml).not.toContain('\\tan');
+    expect(xml).not.toContain('\\frac');
   });
 });

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PARAMS, PARAM_COLORS_LIGHT, formatEquationLatex } from '@/math';
+import {
+  DEFAULT_PARAMS,
+  PARAM_COLORS_LIGHT,
+  formatEquationLatex,
+  formatEquationPlainUnicode,
+} from '@/math';
 
 describe('formatEquationLatex', () => {
   it('renders clean identity equations without redundant 1 or + 0', () => {
@@ -107,5 +112,83 @@ describe('formatEquationLatex', () => {
         { piMode: true, includePrefix: false },
       ),
     ).toBe('\\sin(x + \\pi) + 1');
+  });
+
+  it('formats all 8 new base functions cleanly in LaTeX', () => {
+    expect(formatEquationLatex('expE', DEFAULT_PARAMS)).toBe('g(x) = e^x');
+    expect(formatEquationLatex('expE', { a: 3, b: 1, h: 1, k: 0 })).toBe('g(x) = 3e^{x - 1}');
+    expect(formatEquationLatex('expE', { a: -1, b: 1, h: -2, k: 1 })).toBe('g(x) = -e^{x + 2} + 1');
+    expect(formatEquationLatex('expE', { a: 2, b: 0, h: 1, k: 3 })).toBe('g(x) = 5');
+
+    expect(formatEquationLatex('ln', DEFAULT_PARAMS)).toBe('g(x) = \\ln(x)');
+    expect(formatEquationLatex('ln', { a: 0, b: 1, h: 2, k: 1 })).toBe('g(x) = 1 \\quad (x > 2)');
+    expect(formatEquationLatex('ln', { a: 1, b: 0, h: 0, k: 0 })).toBe('g(x) = \\text{No definida}');
+
+    expect(formatEquationLatex('cube', DEFAULT_PARAMS)).toBe('g(x) = x^3');
+    expect(formatEquationLatex('cube', { a: -2, b: 1, h: 1, k: 3 })).toBe('g(x) = -2(x - 1)^3 + 3');
+
+    expect(formatEquationLatex('cbrt', DEFAULT_PARAMS)).toBe('g(x) = \\sqrt[3]{x}');
+    expect(formatEquationLatex('cbrt', { a: 1, b: 1, h: -2, k: 0 })).toBe('g(x) = \\sqrt[3]{x + 2}');
+
+    expect(formatEquationLatex('cos', DEFAULT_PARAMS)).toBe('g(x) = \\cos(x)');
+    expect(formatEquationLatex('cos', { a: 2, b: 0, h: 0, k: 3 })).toBe('g(x) = 5');
+    expect(formatEquationLatex('cos', { a: 1, b: 1, h: Math.PI / 2, k: 0 }, { piMode: true })).toBe(
+      'g(x) = \\cos\\left(x - \\frac{\\pi}{2}\\right)',
+    );
+
+    expect(formatEquationLatex('tan', DEFAULT_PARAMS)).toBe('g(x) = \\tan(x)');
+    expect(formatEquationLatex('tan', { a: 1, b: 1, h: Math.PI / 4, k: 0 }, { piMode: true })).toBe(
+      'g(x) = \\tan\\left(x - \\frac{\\pi}{4}\\right)',
+    );
+
+    expect(formatEquationLatex('inv2', DEFAULT_PARAMS)).toBe('g(x) = \\frac{1}{x^2}');
+    expect(formatEquationLatex('inv2', { a: -2, b: 1, h: 1, k: 3 })).toBe(
+      'g(x) = -\\frac{2}{(x - 1)^2} + 3',
+    );
+    expect(formatEquationLatex('inv2', { a: 0, b: 1, h: 2, k: 1 })).toBe('g(x) = 1 \\quad (x \\neq 2)');
+    expect(formatEquationLatex('inv2', { a: 1, b: 0, h: 2, k: 1 })).toBe('g(x) = \\text{No definida}');
+
+    expect(formatEquationLatex('poly', DEFAULT_PARAMS)).toBe('g(x) = f(x)');
+    expect(formatEquationLatex('poly', { a: -2, b: 1, h: 1, k: 3 })).toBe('g(x) = -2f(x - 1) + 3');
+  });
+});
+
+describe('formatEquationPlainUnicode', () => {
+  it('produces clean Unicode equations with zero raw LaTeX backslashes', () => {
+    expect(formatEquationPlainUnicode('sqrt', { a: 2, b: 1, h: 1, k: 3 })).toBe(
+      'g(x) = 2√(x − 1) + 3',
+    );
+    expect(formatEquationPlainUnicode('cbrt', { a: 1, b: 1, h: -2, k: 0 })).toBe(
+      'g(x) = ∛(x + 2)',
+    );
+    expect(formatEquationPlainUnicode('inv', { a: 1, b: 1, h: 2, k: 1 })).toBe(
+      'g(x) = 1/(x − 2) + 1',
+    );
+    expect(formatEquationPlainUnicode('inv2', { a: 1, b: 1, h: 2, k: 1 })).toBe(
+      'g(x) = 1/(x − 2)² + 1',
+    );
+    expect(formatEquationPlainUnicode('log2', { a: 1, b: 1, h: -1, k: 0 })).toBe(
+      'g(x) = log₂(x + 1)',
+    );
+    expect(formatEquationPlainUnicode('ln', { a: 1, b: 1, h: 1, k: 0 })).toBe(
+      'g(x) = ln(x − 1)',
+    );
+    expect(formatEquationPlainUnicode('expE', { a: 1, b: 1, h: 1, k: 0 })).toBe(
+      'g(x) = e^(x − 1)',
+    );
+    expect(
+      formatEquationPlainUnicode('tan', { a: 1, b: 1, h: Math.PI / 2, k: 0 }, { piMode: true }),
+    ).toBe('g(x) = tan(x − π/2)');
+    expect(formatEquationPlainUnicode('poly', { a: -2, b: 1, h: 1, k: 3 })).toBe(
+      'g(x) = −2f(x − 1) + 3',
+    );
+    expect(formatEquationPlainUnicode('cos', { a: 2, b: 0, h: 0, k: 3 })).toBe('g(x) = 5');
+    expect(formatEquationPlainUnicode('ln', { a: 1, b: 0, h: 0, k: 0 })).toBe('g(x) = No definida');
+    expect(formatEquationPlainUnicode('sqrt', { a: 0, b: 1, h: 2, k: 3 })).toBe(
+      'g(x) = 3 (x ≥ 2)',
+    );
+    expect(formatEquationPlainUnicode('inv2', { a: 0, b: 1, h: 2, k: 3 })).toBe(
+      'g(x) = 3 (x ≠ 2)',
+    );
   });
 });

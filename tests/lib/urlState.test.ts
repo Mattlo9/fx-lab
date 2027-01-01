@@ -63,4 +63,12 @@ describe('urlState', () => {
     });
     expect(query).toBe('?fn=sqrt&a=-1&b=-1&h=2&k=3&adv=1&steps=1&pi=0&ghost=0&colors=0');
   });
+
+  it('round-trips all 8 new precalculus function ids cleanly', () => {
+    for (const fn of ['expE', 'ln', 'cube', 'cbrt', 'cos', 'tan', 'inv2', 'poly'] as const) {
+      const parsed = parseLabUrlParams(`?fn=${fn}&a=2&h=1&k=-1`);
+      expect(parsed.fn).toBe(fn);
+      expect(parsed.params).toEqual({ a: 2, b: 1, h: 1, k: -1 });
+    }
+  });
 });

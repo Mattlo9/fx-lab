@@ -54,11 +54,35 @@ describe('describeTransformations', () => {
     expect(describeTransformations('inv', { a: 1, b: 0, h: 0, k: 0 })).toBe(
       'Función no definida para b = 0.',
     );
+    expect(describeTransformations('inv2', { a: 1, b: 0, h: 0, k: 0 })).toBe(
+      'Función no definida para b = 0.',
+    );
     expect(describeTransformations('log2', { a: 1, b: 0, h: 0, k: 0 })).toBe(
+      'Función no definida para b = 0.',
+    );
+    expect(describeTransformations('ln', { a: 1, b: 0, h: 0, k: 0 })).toBe(
       'Función no definida para b = 0.',
     );
     expect(describeTransformations('exp', { a: 2, b: 0, h: 1, k: 3 })).toBe(
       'Función constante en y = 5 al anular b.',
+    );
+    expect(describeTransformations('expE', { a: 2, b: 0, h: 1, k: 3 })).toBe(
+      'Función constante en y = 5 al anular b.',
+    );
+    expect(describeTransformations('cos', { a: 2, b: 0, h: 1, k: 3 })).toBe(
+      'Función constante en y = 5 al anular b.',
+    );
+  });
+
+  it('describes tan period pi/|b| and cos pi shift accurately', () => {
+    expect(describeTransformations('tan', { a: 1, b: 2, h: Math.PI / 4, k: 0 }, { piMode: true })).toContain(
+      'periodo π/2',
+    );
+    expect(describeTransformations('tan', { a: 1, b: 0.5, h: 0, k: 0 })).toContain(
+      'periodo 2π',
+    );
+    expect(describeTransformations('cos', { a: 1, b: 1, h: -Math.PI / 2, k: 0 }, { piMode: true })).toBe(
+      'Desplazada π/2 a la izquierda.',
     );
   });
 });
