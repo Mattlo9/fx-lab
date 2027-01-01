@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Slider } from '@/components/ui/slider';
 import { clamp, formatFixed, type ParamKey } from '@/math';
 
+export type SliderKey = ParamKey | 'c';
+
 export interface ParameterSliderProps {
-  paramKey: ParamKey;
+  paramKey: SliderKey;
   symbol: string;
   label: string;
   value: number;
@@ -16,7 +18,9 @@ export interface ParameterSliderProps {
   formatDisplay?: (value: number) => string;
   parseDraft?: (raw: string) => number | null;
   hintTag?: string;
+  alwaysShowHint?: boolean;
   disabled?: boolean;
+  disabledReason?: string;
   onChange: (value: number) => void;
 }
 
@@ -46,7 +50,9 @@ export function ParameterSlider({
   formatDisplay = defaultFormatBadge,
   parseDraft = defaultParseDraft,
   hintTag,
+  alwaysShowHint = false,
   disabled = false,
+  disabledReason = 'Bloqueado en este nivel',
   onChange,
 }: ParameterSliderProps) {
   const [isEditing, setIsEditing] = useState(false);
@@ -56,6 +62,13 @@ export function ParameterSlider({
 
   const effectiveAccent = colorCoded ? accentVar : 'var(--ink-primary)';
   const displayText = formatDisplay(value);
+
+  useEffect(() => {
+    if (disabled && isEditing) {
+      setIsEditing(false);
+      setError(null);
+    }
+  }, [disabled, isEditing]);
 
   useEffect(() => {
     if (isEditing && inputRef.current) {
@@ -110,7 +123,7 @@ export function ParameterSlider({
           }}
           title={
             disabled
-              ? `${symbol} bloqueado en este nivel`
+              ? disabledReason
               : `Doble clic para restablecer ${symbol} a ${defaultValue}`
           }
           className="inline-flex items-center gap-2 text-left min-w-0 cursor-default"
@@ -123,7 +136,9 @@ export function ParameterSlider({
           <span className="font-mono title-4 text-ink shrink-0">{symbol}</span>
           <span className="caption-4 text-ink-muted truncate">{label}</span>
           {hintTag && (
-            <span className="hidden sm:inline-flex shrink-0 rounded border border-hairline bg-elevated px-1 py-0 caption-5 text-ink-muted font-mono">
+            <span
+              className={`${alwaysShowHint ? 'inline-flex' : 'hidden sm:inline-flex'} shrink-0 rounded border border-hairline bg-elevated px-1 py-0 caption-5 text-ink-muted font-mono`}
+            >
               {hintTag}
             </span>
           )}
@@ -156,8 +171,8 @@ export function ParameterSlider({
             disabled={disabled}
             onClick={startEditing}
             data-testid={`param-badge-${paramKey}`}
-            aria-label={`Valor de ${symbol}: ${displayText}.${disabled ? ' Bloqueado en este nivel.' : ' Clic para editar.'}`}
-            title={disabled ? 'Bloqueado en este nivel' : 'Clic para escribir un valor exacto'}
+            aria-label={`Valor de ${symbol}: ${displayText}.${disabled ? ` ${disabledReason}.` : ' Clic para editar.'}`}
+            title={disabled ? disabledReason : 'Clic para escribir un valor exacto'}
             className="min-w-[54px] rounded-md border border-hairline bg-elevated px-2 py-0.5 text-right font-mono caption-3 tabular-nums text-ink transition-colors duration-200 hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-55 disabled:cursor-not-allowed disabled:hover:bg-elevated cursor-pointer"
           >
             {displayText}

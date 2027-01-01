@@ -71,4 +71,41 @@ describe('urlState', () => {
       expect(parsed.params).toEqual({ a: 2, b: 1, h: 1, k: -1 });
     }
   });
+
+  it('parses and serializes equationForm=expanded and infers advancedMode when adv is omitted', () => {
+    const inferred = parseLabUrlParams('?fn=quad&form=expanded');
+    expect(inferred.equationForm).toBe('expanded');
+    expect(inferred.advancedMode).toBe(true);
+
+    const explicitAdvOff = parseLabUrlParams('?fn=quad&form=expanded&adv=0');
+    expect(explicitAdvOff.equationForm).toBe('expanded');
+    expect(explicitAdvOff.advancedMode).toBe(false);
+
+    const invalidForm = parseLabUrlParams('?fn=quad&form=canonical');
+    expect(invalidForm.equationForm).toBeUndefined();
+
+    const expandedQuery = serializeLabUrlParams({
+      fn: 'quad',
+      params: { a: 1, b: 2, h: 3, k: 0 },
+      showGhost: true,
+      colorCoded: true,
+      piAxisEnabled: true,
+      showSteps: false,
+      advancedMode: true,
+      equationForm: 'expanded',
+    });
+    expect(expandedQuery).toBe('?fn=quad&a=1&b=2&h=3&k=0&adv=1&form=expanded');
+
+    const factoredQuery = serializeLabUrlParams({
+      fn: 'quad',
+      params: DEFAULT_PARAMS,
+      showGhost: true,
+      colorCoded: true,
+      piAxisEnabled: true,
+      showSteps: false,
+      advancedMode: false,
+      equationForm: 'factored',
+    });
+    expect(factoredQuery).toBe('');
+  });
 });
