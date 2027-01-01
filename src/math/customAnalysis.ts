@@ -1,4 +1,8 @@
-import { evaluateCustomAst, type ParsedCustomFunction } from './customParser';
+import {
+  evaluateCustomAst,
+  evaluateCustomAstRaw,
+  type ParsedCustomFunction,
+} from './customParser';
 import { cleanZero, formatNumber, isZero } from './numbers';
 import type {
   AnchorPoint,
@@ -217,7 +221,7 @@ export function sampleCustomFunction(
   }
 
   const jumpTol = Math.max(1e-3, spanY * 1e-3);
-  const stepCheckThreshold = Math.max(0.4, spanY * 0.025);
+  const stepCheckThreshold = Math.max(0.15, spanY * 0.01);
   const asymYThreshold = Math.max(spanY * 1.4, 24);
   const closedEdgeMaxY = Math.max(50, spanY * 2);
 
@@ -337,7 +341,7 @@ export function sampleCustomFunction(
       if (Math.max(Math.abs(loY), Math.abs(hiY)) > asymYThreshold || residual > spanY * 1.1) {
         return { kind: 'asymptote', x: mid };
       }
-      if (residual > Math.max(0.35, initDiff * 0.55) && residual / width > 200) {
+      if (residual > Math.max(0.15, initDiff * 0.55) && residual / width > 200) {
         const yL = evalX(mid - SIDE_PROBE_EPS) ?? loY;
         const yR = evalX(mid + SIDE_PROBE_EPS) ?? hiY;
         const y0 = evalX(mid);
@@ -382,7 +386,7 @@ export function sampleCustomFunction(
       return { kind: 'asymptote', x: mid };
     }
 
-    if (residual > Math.max(0.35, initDiff * 0.55) && residual / width > 200) {
+    if (residual > Math.max(0.15, initDiff * 0.55) && residual / width > 200) {
       const yL = evalX(mid - SIDE_PROBE_EPS) ?? loY;
       const yR = evalX(mid + SIDE_PROBE_EPS) ?? hiY;
       const y0 = evalX(mid);
@@ -436,9 +440,12 @@ export function sampleCustomFunction(
         if (edge && edge.y >= yClipMin && edge.y <= yClipMax) {
           current.push(edge);
           if (closedPoints.length < MAX_JUMP_MARKERS && Math.abs(edge.x - x) < step * 1.5) {
-            // Confirm it's truly finite at the refined boundary (closed domain endpoint like sqrt)
+            // Confirm it's truly finite at the snapped boundary (exclude open edges like ln(x))
+            const snappedEdge = snapNiceBoundary(edge.x);
+            const isOpenSnappedEdge =
+              Math.abs(snappedEdge - edge.x) < 1e-3 && evalX(snappedEdge) === null;
             const check = evalX(edge.x);
-            if (check !== null && Math.abs(check) <= closedEdgeMaxY) {
+            if (!isOpenSnappedEdge && check !== null && Math.abs(check) <= closedEdgeMaxY) {
               pushUniquePoint(closedPoints, edge);
             }
           }
@@ -463,8 +470,11 @@ export function sampleCustomFunction(
       if (edge && edge.y >= yClipMin && edge.y <= yClipMax) {
         current.push(edge);
         if (closedPoints.length < MAX_JUMP_MARKERS) {
+          const snappedEdge = snapNiceBoundary(edge.x);
+          const isOpenSnappedEdge =
+            Math.abs(snappedEdge - edge.x) < 1e-3 && evalX(snappedEdge) === null;
           const check = evalX(edge.x);
-          if (check !== null && Math.abs(check) <= closedEdgeMaxY) {
+          if (!isOpenSnappedEdge && check !== null && Math.abs(check) <= closedEdgeMaxY) {
             pushUniquePoint(closedPoints, edge);
           }
         }
@@ -483,9 +493,15 @@ export function sampleCustomFunction(
       const dy = Math.abs(pt.y - prevPoint.y);
       const slope = dy / dx;
       const isSteep =
-        dy > stepCheckThreshold && slope > Math.max(8, (spanY / spanX) * 5);
+        dy > stepCheckThreshold && slope > Math.max(2.5, (spanY / spanX) * 2);
 
-      if (isSteep && (inClip || prevInClip || prevPoint.y * pt.y < 0)) {
+      if (
+        isSteep &&
+        (inClip ||
+          prevInClip ||
+          prevPoint.y * pt.y < 0 ||
+          Math.max(Math.abs(prevPoint.y), Math.abs(pt.y)) > 50)
+      ) {
         const result = analyzeSteepInterval(prevPoint, pt);
         if (result.kind === 'asymptote') {
           flushSegment();
@@ -582,13 +598,13 @@ function refineDomainEdgeInU(
   let hi = uValid;
   for (let i = 0; i < 28; i++) {
     const mid = (lo + hi) / 2;
-    const ym = evaluateCustomAst(spec, mid);
+    const ym = evaluateCustomAstRaw(spec, mid);
     if (ym === null) lo = mid;
     else hi = mid;
   }
   const snapped = snapNiceBoundary(hi);
-  const valSnap = evaluateCustomAst(spec, snapped);
-  const valHi = evaluateCustomAst(spec, hi);
+  const valSnap = evaluateCustomAstRaw(spec, snapped);
+  const valHi = evaluateCustomAstRaw(spec, hi);
   if (Math.abs(snapped - hi) < 1e-3 && valSnap === null) {
     return { u: snapped, closed: false };
   }
@@ -607,6 +623,45 @@ function formatBoundValue(value: number): string {
     return String(Math.round(cleaned));
   }
   return formatNumber(cleaned, 2);
+}
+
+function probeBoundaryDivergence(
+  spec: ParsedCustomFunction,
+  a: number,
+  k: number,
+  uEdge: number,
+  dir: 1 | -1,
+): { unboundedDown: boolean; unboundedUp: boolean } {
+  let unboundedDown = false;
+  let unboundedUp = false;
+  const deltas = [1e-3, 1e-5, 1e-7, 1e-9, 1e-11];
+  const samples: number[] = [];
+
+  for (const d of deltas) {
+    const raw = evaluateCustomAstRaw(spec, uEdge + dir * d);
+    if (raw === null || !Number.isFinite(raw)) continue;
+    const ty = a * raw + k;
+    if (!Number.isFinite(ty)) continue;
+    if (ty < -1e3) unboundedDown = true;
+    if (ty > 1e3) unboundedUp = true;
+    samples.push(ty);
+  }
+
+  // Detect slow logarithmic divergence such as ln(x) as x -> 0+
+  if (samples.length >= 4 && (!unboundedDown || !unboundedUp)) {
+    const first = samples[0];
+    const mid = samples[2];
+    const last = samples[samples.length - 1];
+    const step1 = mid - first;
+    const step2 = last - mid;
+    if (step1 < -3 && step2 < -3 && Math.abs(last - first) > 12 && Math.abs(step2) >= Math.abs(step1) * 0.45) {
+      unboundedDown = true;
+    } else if (step1 > 3 && step2 > 3 && Math.abs(last - first) > 12 && Math.abs(step2) >= Math.abs(step1) * 0.45) {
+      unboundedUp = true;
+    }
+  }
+
+  return { unboundedDown, unboundedUp };
 }
 
 export function estimateCustomDomainRange(
@@ -658,23 +713,45 @@ export function estimateCustomDomainRange(
   }
 
   const uVals: number[] = [];
-  const yVals: Array<number | null> = [];
+  const baseRawVals: Array<number | null> = [];
+  const yRawVals: Array<number | null> = [];
   for (const u of dedupedUs) {
-    const baseY = evaluateCustomAst(spec, u);
+    const baseY = evaluateCustomAstRaw(spec, u);
     uVals.push(u);
+    baseRawVals.push(baseY);
     if (baseY === null) {
-      yVals.push(null);
+      yRawVals.push(null);
     } else {
       const ty = isZero(a) ? k : a * baseY + k;
-      yVals.push(Number.isFinite(ty) ? cleanZero(ty) : null);
+      yRawVals.push(Number.isFinite(ty) ? ty : null);
     }
   }
 
-  // Build domain intervals in u-space
+  // Track detected poles and open finite edges for accurate range divergence probing
+  const poleProbeTasks: Array<{ u: number; dir: 1 | -1 }> = [];
   const rawIntervals: RawInterval[] = [];
   let inRun = false;
   let runStartU = -U_LIMIT;
   let runStartClosed = false;
+
+  const pushPoleSplit = (poleU: number) => {
+    const last = rawIntervals[rawIntervals.length - 1];
+    if (last && !last.highClosed && Math.abs(last.high - poleU) < 1e-4) {
+      return;
+    }
+    if (Math.abs(runStartU - poleU) < 1e-4 && !runStartClosed) {
+      return;
+    }
+    rawIntervals.push({
+      low: runStartU,
+      lowClosed: runStartClosed,
+      high: poleU,
+      highClosed: false,
+    });
+    poleProbeTasks.push({ u: poleU, dir: -1 }, { u: poleU, dir: 1 });
+    runStartU = poleU;
+    runStartClosed = false;
+  };
 
   const closeRun = (endIdx: number) => {
     const prevU = uVals[endIdx];
@@ -694,12 +771,15 @@ export function estimateCustomDomainRange(
         high: refined.u,
         highClosed: refined.closed,
       });
+      if (!refined.closed) {
+        poleProbeTasks.push({ u: refined.u, dir: -1 });
+      }
     }
     inRun = false;
   };
 
   for (let i = 0; i < uVals.length; i++) {
-    const y = yVals[i];
+    const y = yRawVals[i];
     if (y !== null) {
       if (!inRun) {
         if (i === 0) {
@@ -709,51 +789,86 @@ export function estimateCustomDomainRange(
           const refined = refineDomainEdgeInU(spec, uVals[i - 1], uVals[i]);
           runStartU = refined.u;
           runStartClosed = refined.closed;
+          if (!refined.closed) {
+            poleProbeTasks.push({ u: refined.u, dir: 1 });
+          }
         }
         inRun = true;
       } else if (i > 0) {
-        // Detect isolated single undefined point (like rational pole u = 2) strictly between valid samples
-        const prevY = yVals[i - 1];
-        const prevBaseY = evaluateCustomAst(spec, uVals[i - 1]);
-        const currBaseY = evaluateCustomAst(spec, uVals[i]);
-        if (
-          prevY !== null &&
-          prevBaseY !== null &&
-          currBaseY !== null &&
-          Math.abs(currBaseY - prevBaseY) > 15 &&
-          prevBaseY * currBaseY < 0
-        ) {
-          // Bisect in u-space to locate potential pole (independent of vertical shift k)
-          let lo = uVals[i - 1];
-          let hi = uVals[i];
+        const prevBaseY = baseRawVals[i - 1];
+        const currBaseY = baseRawVals[i];
+        if (prevBaseY !== null && currBaseY !== null) {
+          const endMaxAbs = Math.max(Math.abs(prevBaseY), Math.abs(currBaseY));
           let poleFound: number | null = null;
-          let loVal = prevBaseY;
-          for (let it = 0; it < 20; it++) {
-            const m = (lo + hi) / 2;
-            const ym = evaluateCustomAst(spec, m);
-            if (ym === null || !Number.isFinite(ym) || Math.abs(ym) > 1e5) {
-              poleFound = m;
-              break;
+
+          if (Math.abs(currBaseY - prevBaseY) > 15 && prevBaseY * currBaseY < 0) {
+            // Sign-change bisection catches rational poles and irrational poles (e.g., tan at pi/2)
+            let lo = uVals[i - 1];
+            let hi = uVals[i];
+            let loVal = prevBaseY;
+            for (let it = 0; it < 24; it++) {
+              const m = (lo + hi) / 2;
+              const ym = evaluateCustomAstRaw(spec, m);
+              if (ym === null || !Number.isFinite(ym) || Math.abs(ym) > 1e5) {
+                poleFound = m;
+                break;
+              }
+              if (ym * loVal > 0) {
+                lo = m;
+                loVal = ym;
+              } else {
+                hi = m;
+              }
             }
-            if (ym * loVal > 0) {
-              lo = m;
-              loVal = ym;
-            } else {
-              hi = m;
+            if (poleFound === null) {
+              const midEnd = (lo + hi) / 2;
+              const midVal = evaluateCustomAstRaw(spec, midEnd);
+              if (midVal === null || Math.abs(midVal) > 1e4) {
+                poleFound = midEnd;
+              }
+            }
+          } else if (endMaxAbs > 50) {
+            // Same-sign peak search catches off-grid even-order poles (e.g., 1/(x - 2.01)^2)
+            let lo = uVals[i - 1];
+            let hi = uVals[i];
+            const midInit = (lo + hi) / 2;
+            const midInitVal = evaluateCustomAstRaw(spec, midInit);
+            if (
+              midInitVal === null ||
+              !Number.isFinite(midInitVal) ||
+              Math.abs(midInitVal) > endMaxAbs * 1.15
+            ) {
+              for (let it = 0; it < 24; it++) {
+                const m1 = lo + (hi - lo) / 3;
+                const m2 = hi - (hi - lo) / 3;
+                const v1 = evaluateCustomAstRaw(spec, m1);
+                const v2 = evaluateCustomAstRaw(spec, m2);
+                if (v1 === null || !Number.isFinite(v1) || Math.abs(v1) > 1e5) {
+                  poleFound = m1;
+                  break;
+                }
+                if (v2 === null || !Number.isFinite(v2) || Math.abs(v2) > 1e5) {
+                  poleFound = m2;
+                  break;
+                }
+                if (Math.abs(v1) >= Math.abs(v2)) {
+                  hi = m2;
+                } else {
+                  lo = m1;
+                }
+              }
+              if (poleFound === null) {
+                const cand = (lo + hi) / 2;
+                const vc = evaluateCustomAstRaw(spec, cand);
+                if (vc === null || Math.abs(vc) > Math.max(1e4, endMaxAbs * 2)) {
+                  poleFound = cand;
+                }
+              }
             }
           }
+
           if (poleFound !== null) {
-            const holeU = snapNiceBoundary(poleFound);
-            if (evaluateCustomAst(spec, holeU) === null) {
-              rawIntervals.push({
-                low: runStartU,
-                lowClosed: runStartClosed,
-                high: holeU,
-                highClosed: false,
-              });
-              runStartU = holeU;
-              runStartClosed = false;
-            }
+            pushPoleSplit(snapNiceBoundary(poleFound));
           }
         }
       }
@@ -766,7 +881,7 @@ export function estimateCustomDomainRange(
   }
 
   // Filter degenerate intervals unless truly isolated single valid points
-  const finiteYCount = yVals.filter((y): y is number => y !== null).length;
+  const finiteYCount = yRawVals.filter((y): y is number => y !== null).length;
   if (finiteYCount === 0 || rawIntervals.length === 0) {
     return {
       domainLatex: '\\emptyset',
@@ -779,7 +894,15 @@ export function estimateCustomDomainRange(
   // Transform domain intervals u -> x = u / b + h (flipping when b < 0)
   const xIntervals: RawInterval[] = rawIntervals.map((iv) => {
     const mapEdge = (u: number) =>
-      u === -Infinity ? (b > 0 ? -Infinity : Infinity) : u === Infinity ? (b > 0 ? Infinity : -Infinity) : cleanZero(u / b + h);
+      u === -Infinity
+        ? b > 0
+          ? -Infinity
+          : Infinity
+        : u === Infinity
+          ? b > 0
+            ? Infinity
+            : -Infinity
+          : cleanZero(u / b + h);
     const x1 = mapEdge(iv.low);
     const x2 = mapEdge(iv.high);
     if (b > 0) {
@@ -829,10 +952,10 @@ export function estimateCustomDomainRange(
     domainLatex = `\\approx ${pieces.join(' \\cup ')}${suffix}`;
   }
 
-  // Range calculation
+  // Range calculation using raw un-rounded values so tiny asymptotes (e.g. e^-400) stay distinct from exact 0
   let minY = Infinity;
   let maxY = -Infinity;
-  for (const y of yVals) {
+  for (const y of yRawVals) {
     if (y === null || !Number.isFinite(y)) continue;
     if (y < minY) minY = y;
     if (y > maxY) maxY = y;
@@ -848,26 +971,83 @@ export function estimateCustomDomainRange(
     };
   }
 
-  // Probe far tails to distinguish unbounded growth from asymptotic flatness
+  // Probe far tails to distinguish unbounded growth from horizontal asymptotes
   let minFar = minY;
   let maxFar = maxY;
   const farUs = [-500, -100, -40, 40, 100, 500];
   let grewDownFar = false;
   let grewUpFar = false;
+  let approachedMinAtTail = false;
+  let approachedMaxAtTail = false;
+
+  const yLeftMid = evaluateCustomAstRaw(spec, -10);
+  const yRightMid = evaluateCustomAstRaw(spec, 10);
+  const yLeftEdge = yRawVals[0];
+  const yRightEdge = yRawVals[yRawVals.length - 1];
+
+  const mappedLeftMid = yLeftMid !== null ? a * yLeftMid + k : null;
+  const mappedRightMid = yRightMid !== null ? a * yRightMid + k : null;
+
+  if (
+    yLeftEdge !== null &&
+    mappedLeftMid !== null &&
+    yLeftEdge < mappedLeftMid &&
+    Math.abs(yLeftEdge - minY) <= Math.max(1e-6, Math.abs(minY) * 1e-3)
+  ) {
+    approachedMinAtTail = true;
+  }
+  if (
+    yRightEdge !== null &&
+    mappedRightMid !== null &&
+    yRightEdge < mappedRightMid &&
+    Math.abs(yRightEdge - minY) <= Math.max(1e-6, Math.abs(minY) * 1e-3)
+  ) {
+    approachedMinAtTail = true;
+  }
+  if (
+    yLeftEdge !== null &&
+    mappedLeftMid !== null &&
+    yLeftEdge > mappedLeftMid &&
+    Math.abs(yLeftEdge - maxY) <= Math.max(1e-6, Math.abs(maxY) * 1e-3)
+  ) {
+    approachedMaxAtTail = true;
+  }
+  if (
+    yRightEdge !== null &&
+    mappedRightMid !== null &&
+    yRightEdge > mappedRightMid &&
+    Math.abs(yRightEdge - maxY) <= Math.max(1e-6, Math.abs(maxY) * 1e-3)
+  ) {
+    approachedMaxAtTail = true;
+  }
 
   for (const u of farUs) {
-    const baseY = evaluateCustomAst(spec, u);
+    const baseY = evaluateCustomAstRaw(spec, u);
     if (baseY === null) continue;
     const ty = a * baseY + k;
     if (!Number.isFinite(ty)) continue;
-    if (ty < minFar) minFar = ty;
-    if (ty > maxFar) maxFar = ty;
+    if (ty < minFar) {
+      minFar = ty;
+      approachedMinAtTail = true;
+    }
+    if (ty > maxFar) {
+      maxFar = ty;
+      approachedMaxAtTail = true;
+    }
     if (ty < minY - Math.max(1, Math.abs(minY) * 0.25)) grewDownFar = true;
     if (ty > maxY + Math.max(1, Math.abs(maxY) * 0.25)) grewUpFar = true;
   }
 
-  const unboundedDown = grewDownFar || minFar < -1e3;
-  const unboundedUp = grewUpFar || maxFar > 1e3;
+  let unboundedDown = grewDownFar || minFar < -1e3;
+  let unboundedUp = grewUpFar || maxFar > 1e3;
+
+  // Probe near detected poles and open finite edges (catches 1/x, (x+1)/(x-2), tan(x), ln(x), 0.2/(x-2)^2)
+  for (const task of poleProbeTasks) {
+    if (unboundedDown && unboundedUp) break;
+    const div = probeBoundaryDivergence(spec, a, k, task.u, task.dir);
+    if (div.unboundedDown) unboundedDown = true;
+    if (div.unboundedUp) unboundedUp = true;
+  }
 
   if (unboundedDown && unboundedUp) {
     return {
@@ -878,20 +1058,16 @@ export function estimateCustomDomainRange(
     };
   }
 
-  // Check if finite extrema are attained cleanly (closed vs open bound approximation)
-  const hitMin = yVals.some((y) => y !== null && Math.abs(y - minY) < 1e-4);
-  const hitMax = yVals.some((y) => y !== null && Math.abs(y - maxY) < 1e-4);
+  const effectiveMin = minFar < minY ? minFar : minY;
+  const effectiveMax = maxFar > maxY ? maxFar : maxY;
+  const hitMinExact = yRawVals.some((y) => y !== null && Math.abs(y - effectiveMin) < 1e-12);
+  const hitMaxExact = yRawVals.some((y) => y !== null && Math.abs(y - effectiveMax) < 1e-12);
 
-  const loOpen = unboundedDown || !hitMin || Math.abs(minFar - minY) < 1e-4 && farUs.some((u) => {
-    const baseY = evaluateCustomAst(spec, u);
-    if (baseY === null) return false;
-    const ty = a * baseY + k;
-    return Math.abs(ty) < 1e-3 && Math.abs(minY) < 1e-3 && ty > 0 && !yVals.some((v) => v !== null && Math.abs(v) < 1e-12);
-  });
-  const hiOpen = unboundedUp || !hitMax;
+  const loOpen = unboundedDown || approachedMinAtTail || !hitMinExact;
+  const hiOpen = unboundedUp || approachedMaxAtTail || !hitMaxExact;
 
-  const minLabel = unboundedDown ? '-\\infty' : formatBoundValue(minY);
-  const maxLabel = unboundedUp ? '\\infty' : formatBoundValue(maxY);
+  const minLabel = unboundedDown ? '-\\infty' : formatBoundValue(effectiveMin);
+  const maxLabel = unboundedUp ? '\\infty' : formatBoundValue(effectiveMax);
 
   const rangeLatex = `\\approx ${loOpen ? '(' : '['}${minLabel}, ${maxLabel}${hiOpen ? ')' : ']'}`;
 

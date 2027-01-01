@@ -1181,24 +1181,29 @@ function matchesCondition(condition: PiecewiseCondition, u: number): boolean {
   }
 }
 
-export function evaluateCustomAst(spec: ParsedCustomFunction, u: number): number | null {
+export function evaluateCustomAstRaw(spec: ParsedCustomFunction, u: number): number | null {
   if (!Number.isFinite(u)) return null;
   try {
     if (spec.kind === 'expr') {
       const val = evalNode(spec.ast, u);
-      return Number.isFinite(val) ? cleanZero(val) : null;
+      return Number.isFinite(val) ? val : null;
     }
 
     for (const item of spec.cases) {
       if (matchesCondition(item.condition, u)) {
         const val = evalNode(item.expr, u);
-        return Number.isFinite(val) ? cleanZero(val) : null;
+        return Number.isFinite(val) ? val : null;
       }
     }
     return null;
   } catch {
     return null;
   }
+}
+
+export function evaluateCustomAst(spec: ParsedCustomFunction, u: number): number | null {
+  const val = evaluateCustomAstRaw(spec, u);
+  return val === null ? null : cleanZero(val);
 }
 
 function formatAstNumber(value: number): string {
@@ -1305,7 +1310,9 @@ function nodeToLatex(node: ExprNode, parentPrec = 0, isRightOfSubOrDiv = false):
 
         let res: string;
         if (canOmitDot && startsWithSimpleFactor(node.right)) {
-          res = `${leftStr}${rightStr}`;
+          const needsMacroSpace =
+            /\\[a-zA-Z]+$/.test(leftStr) && /^[a-zA-Z]/.test(rightStr);
+          res = needsMacroSpace ? `${leftStr} ${rightStr}` : `${leftStr}${rightStr}`;
         } else if (
           rightNeedWrap &&
           (node.left.kind === 'num' ||
@@ -1324,7 +1331,11 @@ function nodeToLatex(node: ExprNode, parentPrec = 0, isRightOfSubOrDiv = false):
       }
 
       const leftStr = nodeToLatex(node.left, 1);
-      const rightStr = nodeToLatex(node.right, node.op === '-' ? 2 : 1, node.op === '-');
+      const rightRaw = nodeToLatex(node.right, node.op === '-' ? 2 : 1, node.op === '-');
+      const rightStr =
+        node.right.kind === 'unary' && !rightRaw.startsWith('(')
+          ? `(${rightRaw})`
+          : rightRaw;
       const res = `${leftStr} ${node.op} ${rightStr}`;
       const needsWrap =
         parentPrec > myPrec || (parentPrec === myPrec && isRightOfSubOrDiv);
@@ -1445,7 +1456,11 @@ function nodeToUnicode(node: ExprNode, parentPrec = 0, isRightOfSubOrDiv = false
       }
       const opSym = node.op === '-' ? '−' : '+';
       const leftStr = nodeToUnicode(node.left, 1);
-      const rightStr = nodeToUnicode(node.right, node.op === '-' ? 2 : 1, node.op === '-');
+      const rightRaw = nodeToUnicode(node.right, node.op === '-' ? 2 : 1, node.op === '-');
+      const rightStr =
+        node.right.kind === 'unary' && !rightRaw.startsWith('(')
+          ? `(${rightRaw})`
+          : rightRaw;
       const res = `${leftStr} ${opSym} ${rightStr}`;
       const needsWrap =
         parentPrec > myPrec || (parentPrec === myPrec && isRightOfSubOrDiv);

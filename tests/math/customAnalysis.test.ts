@@ -132,4 +132,59 @@ describe('customAnalysis', () => {
     expect(fallbackRows.length).toBeGreaterThanOrEqual(1);
     expect(fallbackRows.every((r) => r.transformed !== null)).toBe(true);
   });
+
+  it('handles scaled step jumps (|a| <= 0.5) and pole/open-edge domain and range accurately', () => {
+    const floorSample = sampleCustomFunction(
+      parseOk('floor(x)'),
+      { a: 0.5, b: 1, h: 0, k: 0 },
+      VIEWPORT,
+    );
+    expect(floorSample.segments.length).toBeGreaterThanOrEqual(10);
+    expect(floorSample.closedPoints.length).toBeGreaterThanOrEqual(10);
+    expect(floorSample.openPoints.length).toBeGreaterThanOrEqual(10);
+
+    const signSample = sampleCustomFunction(
+      parseOk('sign(x)'),
+      { a: 0.25, b: 1, h: 0, k: 0 },
+      VIEWPORT,
+    );
+    expect(signSample.segments.length).toBeGreaterThanOrEqual(2);
+    expect(signSample.closedPoints.some((p) => Math.abs(p.x) < 1e-3 && Math.abs(p.y) < 1e-3)).toBe(true);
+
+    const ratDR = estimateCustomDomainRange(parseOk('(x + 1)/(x - 2)'), DEFAULT_PARAMS);
+    expect(ratDR.domainLatex).toContain('2');
+    expect(ratDR.rangeLatex).toBe('(-\\infty, \\infty)');
+
+    const invDR = estimateCustomDomainRange(parseOk('1/x'), DEFAULT_PARAMS);
+    expect(invDR.domainLatex).toContain('0');
+    expect(invDR.rangeLatex).toBe('(-\\infty, \\infty)');
+
+    const lnSpec = parseOk('ln(x)');
+    const lnSample = sampleCustomFunction(lnSpec, DEFAULT_PARAMS, VIEWPORT, 400);
+    expect(lnSample.closedPoints).toHaveLength(0);
+    const lnDR = estimateCustomDomainRange(lnSpec, DEFAULT_PARAMS);
+    expect(lnDR.domainLatex).toBe('\\approx (0, \\infty)');
+    expect(lnDR.rangeLatex).toBe('(-\\infty, \\infty)');
+
+    const tanDR = estimateCustomDomainRange(parseOk('tan(x)'), DEFAULT_PARAMS);
+    expect(tanDR.domainLatex).toContain('\\cup');
+    expect(tanDR.rangeLatex).toBe('(-\\infty, \\infty)');
+
+    const evenPoleDR = estimateCustomDomainRange(parseOk('0.2/(x - 2)^2'), DEFAULT_PARAMS);
+    expect(evenPoleDR.domainLatex).toContain('2');
+    expect(evenPoleDR.rangeLatex).toBe('\\approx (0, \\infty)');
+    const evenPoleSample = sampleCustomFunction(parseOk('0.2/(x - 2)^2'), DEFAULT_PARAMS, VIEWPORT, 400);
+    expect(evenPoleSample.asymptotes.some((a) => Math.abs(a.value - 2) < 0.05)).toBe(true);
+
+    const offGridEvenPoleDR = estimateCustomDomainRange(parseOk('1/(x - 2.01)^2'), DEFAULT_PARAMS);
+    expect(offGridEvenPoleDR.domainLatex).toContain('2.01');
+    expect(offGridEvenPoleDR.rangeLatex).toBe('\\approx (0, \\infty)');
+
+    const gaussDR = estimateCustomDomainRange(parseOk('e^(-x^2)'), DEFAULT_PARAMS);
+    expect(gaussDR.rangeLatex).toBe('\\approx (0, 1]');
+
+    const xLnXDR = estimateCustomDomainRange(parseOk('x*ln(x)'), DEFAULT_PARAMS);
+    expect(xLnXDR.rangeLatex).not.toBe('(-\\infty, \\infty)');
+    expect(xLnXDR.rangeLatex).toContain('-0.37');
+  });
 });

@@ -145,8 +145,14 @@ export function useLabState(): LabStateController {
   const [initialUrl] = useState<Partial<UrlLabSnapshot>>(readInitialUrlSnapshot);
   const [initialProgress] = useState<ChallengeProgress>(loadChallengeProgress);
 
-  const [mode, setModeState] = useState<LabMode>(initialUrl.mode ?? 'explore');
-  const [fn, setFnState] = useState<BaseFnId>(initialUrl.fn ?? 'quad');
+  const initialMode: LabMode = initialUrl.mode ?? 'explore';
+  const initialFn: BaseFnId =
+    initialMode === 'challenge' && initialUrl.fn === 'custom'
+      ? 'quad'
+      : (initialUrl.fn ?? 'quad');
+
+  const [mode, setModeState] = useState<LabMode>(initialMode);
+  const [fn, setFnState] = useState<BaseFnId>(initialFn);
   const [customExpr, setCustomExprState] = useState<string>(
     initialUrl.customExpr ?? DEFAULT_CUSTOM_EXPR,
   );

@@ -283,4 +283,32 @@ describe('App V2 Classroom lab', () => {
     expect((screen.getByTestId('custom-expr-input') as HTMLInputElement).value).toBe('x^3 - 3x');
     expect(screen.getByRole('img', { name: 'g(x) = x^3 - 3x' })).toBeInTheDocument();
   });
+
+  it('preserves trailing spaces and empty rows while editing piecewise branches', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByTestId('btn-custom-fn'));
+    fireEvent.click(screen.getByTestId('custom-mode-piecewise'));
+    fireEvent.click(screen.getByTestId('custom-preset-piecewise-jump'));
+
+    const cond0 = screen.getByTestId('piecewise-cond-0') as HTMLInputElement;
+    fireEvent.change(cond0, { target: { value: 'x < ' } });
+    expect(cond0.value).toBe('x < ');
+
+    const expr1 = screen.getByTestId('piecewise-expr-1') as HTMLInputElement;
+    const cond1 = screen.getByTestId('piecewise-cond-1') as HTMLInputElement;
+    fireEvent.change(expr1, { target: { value: '' } });
+    fireEvent.change(cond1, { target: { value: '' } });
+    expect(screen.getByTestId('piecewise-expr-1')).toBeInTheDocument();
+    expect(screen.getByTestId('piecewise-cond-1')).toBeInTheDocument();
+  });
+
+  it('exits custom function cleanly when hydrating challenge mode from URL', () => {
+    window.history.replaceState(null, '', '/?fn=custom&mode=challenge&expr=sin(x)');
+    render(<App />);
+
+    expect(screen.getByTestId('challenge-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('btn-custom-fn')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Cuadrática' })).toHaveAttribute('aria-selected', 'true');
+  });
 });

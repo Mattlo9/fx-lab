@@ -11,6 +11,7 @@ import {
   evaluateTransformed,
   formatNumber,
   formatPiPlain,
+  getCustomAnchorOffsetY,
   isZero,
   sampleFunction,
   type BaseFnId,
@@ -441,7 +442,9 @@ export const CartesianPlane = memo(function CartesianPlane({
   const anchorXIsH = !(fn === 'log2' && !isZero(params.a));
   const anchorYIsK = !(
     (fn === 'exp' && !isZero(params.a)) ||
-    (fn === 'custom' && customSpec !== null && !isZero(params.a))
+    (fn === 'custom' &&
+      customSpec !== null &&
+      !isZero(getCustomAnchorOffsetY(customSpec, params)))
   );
   const anchorColorX = colorCoded && anchorXIsH ? 'var(--param-h)' : 'var(--ink-primary)';
   const anchorColorY = colorCoded && anchorYIsK ? 'var(--param-k)' : 'var(--ink-primary)';

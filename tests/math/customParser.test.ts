@@ -165,6 +165,12 @@ describe('customParser', () => {
     expect(customSpecToLatex(parseOk('|x - 1|'))).toBe('\\left|x - 1\\right|');
     expect(customSpecToLatex(parseOk('floor(x)'))).toBe('\\lfloor x \\rfloor');
     expect(customSpecToLatex(parseOk('{ x^2, x < 0; x + 1, x >= 0 }'))).toContain('\\begin{cases}');
+    expect(customSpecToLatex(parseOk('pi x'))).toBe('\\pi x');
+    expect(customSpecToLatex(parseOk('pix'))).toBe('\\pi x');
+    expect(customSpecToLatex(parseOk('pi * e'))).toBe('\\pi e');
+    expect(customSpecToLatex(parseOk('x - -1'))).toBe('x - (-1)');
+    expect(customSpecToLatex(parseOk('x + -2'))).toBe('x + (-2)');
+    expect(customSpecToPlainUnicode(parseOk('x - -1'))).toBe('x − (−1)');
     expect(customSpecToPlainUnicode(parseOk('sqrt(9 - x^2)'))).toBe('√(9 − x²)');
     expect(customSpecToPlainUnicode(parseOk('floor(x)'))).toBe('⌊x⌋');
   });

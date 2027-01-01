@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, Trash } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import {
@@ -39,8 +39,11 @@ export function CustomFunctionEditor({
     return initial.slice(0, MAX_BRANCHES);
   });
 
-  // Sync visual piecewise editor if expression changes externally (URL, preset, etc.)
+  const lastEmittedRef = useRef<string | null>(null);
+
+  // Sync visual piecewise editor only when expression changes externally (URL, preset, Expresión tab)
   useEffect(() => {
+    if (expr === lastEmittedRef.current) return;
     if (expr.trim().startsWith('{')) {
       const next = parsePiecewiseBranches(expr);
       setBranches((prev) => {
@@ -55,6 +58,13 @@ export function CustomFunctionEditor({
     }
   }, [expr]);
 
+  const emitBranches = (next: PiecewiseBranch[]) => {
+    setBranches(next);
+    const serialized = serializePiecewiseBranches(next);
+    lastEmittedRef.current = serialized;
+    onChangeExpr(serialized);
+  };
+
   const handleSelectMode = (nextMode: EditorMode) => {
     if (nextMode === editorMode) return;
     setEditorMode(nextMode);
@@ -64,8 +74,7 @@ export function CustomFunctionEditor({
         seed.length >= MIN_BRANCHES
           ? seed.slice(0, MAX_BRANCHES)
           : [...seed, { exprText: 'x + 1', condText: 'x >= 0' }];
-      setBranches(bounded);
-      onChangeExpr(serializePiecewiseBranches(bounded));
+      emitBranches(bounded);
     }
   };
 
@@ -75,8 +84,7 @@ export function CustomFunctionEditor({
     value: string,
   ) => {
     const next = branches.map((b, i) => (i === index ? { ...b, [field]: value } : b));
-    setBranches(next);
-    onChangeExpr(serializePiecewiseBranches(next));
+    emitBranches(next);
   };
 
   const handleAddBranch = () => {
@@ -85,21 +93,22 @@ export function CustomFunctionEditor({
       ...branches,
       { exprText: '0', condText: 'else' },
     ];
-    setBranches(next);
-    onChangeExpr(serializePiecewiseBranches(next));
+    emitBranches(next);
   };
 
   const handleRemoveBranch = (index: number) => {
     if (branches.length <= MIN_BRANCHES) return;
     const next = branches.filter((_, i) => i !== index);
-    setBranches(next);
-    onChangeExpr(serializePiecewiseBranches(next));
+    emitBranches(next);
   };
 
   const handlePickPreset = (presetExpr: string, category: EditorMode) => {
     setEditorMode(category);
     if (category === 'piecewise') {
+      lastEmittedRef.current = presetExpr;
       setBranches(parsePiecewiseBranches(presetExpr).slice(0, MAX_BRANCHES));
+    } else {
+      lastEmittedRef.current = null;
     }
     onChangeExpr(presetExpr);
   };
