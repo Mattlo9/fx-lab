@@ -1,3 +1,4 @@
+import { customSpecToLatex, evaluateCustomAst, type ParsedCustomFunction } from './customParser';
 import { PARAM_COLORS_LIGHT } from './functions';
 import { cleanZero, formatNumber, formatPiLatex, isClose, isZero } from './numbers';
 import type { BaseFnId, ParamColors, TransformParams } from './types';
@@ -7,6 +8,7 @@ export interface FormatEquationOptions {
   colors?: ParamColors;
   piMode?: boolean;
   includePrefix?: boolean;
+  customSpec?: ParsedCustomFunction | null;
 }
 
 function wrapColor(text: string, color: string, enabled: boolean): string {
@@ -27,12 +29,26 @@ export function formatEquationLatex(
     colors = PARAM_COLORS_LIGHT,
     piMode = false,
     includePrefix = true,
+    customSpec = null,
   } = options;
   const { a, b, h, k } = params;
   const prefix = includePrefix ? 'g(x) = ' : '';
 
+  if (fn === 'custom' && !customSpec) {
+    return `${prefix}\\text{Expresión inválida}`;
+  }
+
   if (isZero(b) && (fn === 'inv' || fn === 'log2')) {
     return `${prefix}\\text{No definida}`;
+  }
+
+  if (fn === 'custom' && customSpec && isZero(b)) {
+    const f0 = evaluateCustomAst(customSpec, 0);
+    if (f0 === null) {
+      return `${prefix}\\text{No definida}`;
+    }
+    const constVal = isZero(a) ? cleanZero(k) : cleanZero(a * f0 + k);
+    return `${prefix}${formatNumber(constVal)}`;
   }
 
   const kClean = cleanZero(k);
@@ -150,6 +166,19 @@ export function formatEquationLatex(
       body = needsAutoParens(inner)
         ? `${aPrefix}\\log_2\\left(${inner}\\right)`
         : `${aPrefix}\\log_2(${inner})`;
+      break;
+    }
+    case 'custom': {
+      if (
+        customSpec &&
+        isClose(aClean, 1) &&
+        isClose(bClean, 1) &&
+        isZero(hClean) &&
+        isZero(kClean)
+      ) {
+        return `${prefix}${customSpecToLatex(customSpec)}`;
+      }
+      body = `${aPrefix}f(${inner})`;
       break;
     }
   }

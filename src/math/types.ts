@@ -1,4 +1,4 @@
-export type BaseFnId = 'quad' | 'abs' | 'sqrt' | 'exp' | 'sin' | 'inv' | 'log2';
+export type BaseFnId = 'quad' | 'abs' | 'sqrt' | 'exp' | 'sin' | 'inv' | 'log2' | 'custom';
 
 export type FeatureTier = 'mvp' | 'v15';
 

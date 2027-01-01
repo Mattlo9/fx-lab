@@ -229,4 +229,58 @@ describe('App V2 Classroom lab', () => {
     fireEvent.click(screen.getByTestId('btn-random-challenge'));
     expect(screen.getByTestId('challenge-status')).toHaveTextContent('Iguala la curva Meta');
   });
+
+  it('supports Custom Precalculus functions, validation, presets, piecewise editor, and challenge exit', () => {
+    render(<App />);
+
+    // Open custom function editor
+    fireEvent.click(screen.getByTestId('btn-custom-fn'));
+    expect(screen.getByTestId('custom-function-editor')).toBeInTheDocument();
+    const input = screen.getByTestId('custom-expr-input') as HTMLInputElement;
+    expect(input.value).toBe('sqrt(9 - x^2)');
+    expect(screen.getByRole('img', { name: 'g(x) = \\sqrt{9 - x^2}' })).toBeInTheDocument();
+
+    // Validation error feedback
+    fireEvent.change(input, { target: { value: 't^2' } });
+    expect(screen.getByTestId('custom-expr-error')).toHaveTextContent('Variable desconocida "t"');
+
+    // Preset rational with detected vertical asymptote
+    fireEvent.click(screen.getByTestId('custom-preset-rational-asymptote'));
+    expect(screen.getByRole('img', { name: 'g(x) = \\frac{x + 1}{x - 2}' })).toBeInTheDocument();
+    expect(screen.getByTestId('asymptote-x')).toHaveTextContent('x = 2');
+
+    // Transform custom function -> shows g(x) = a f(...) + k and discrete base f(x) line
+    setParamViaBadge('a', '2');
+    setParamViaBadge('h', '1');
+    setParamViaBadge('k', '3');
+    expect(screen.getByTestId('custom-base-latex-line')).toBeInTheDocument();
+    expect(within(screen.getByTestId('custom-base-latex-line')).getByRole('img')).toHaveAttribute(
+      'aria-label',
+      'f(x) = \\frac{x + 1}{x - 2}',
+    );
+
+    // Switch to piecewise editor and apply jump preset
+    fireEvent.click(screen.getByTestId('custom-mode-piecewise'));
+    fireEvent.click(screen.getByTestId('custom-preset-piecewise-jump'));
+    expect((screen.getByTestId('piecewise-expr-0') as HTMLInputElement).value).toBe('x^2');
+    expect((screen.getByTestId('piecewise-cond-1') as HTMLInputElement).value).toBe('x >= 0');
+
+    // Add a branch and edit it bidirectionally
+    fireEvent.click(screen.getByTestId('btn-add-branch'));
+    expect(screen.getByTestId('piecewise-expr-2')).toBeInTheDocument();
+
+    // Enter challenge mode -> cleanly switches back to built-in function and hides custom button
+    fireEvent.click(screen.getByTestId('mode-challenge'));
+    expect(screen.queryByTestId('btn-custom-fn')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Cuadrática' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('hydrates custom function expression from URL query params', () => {
+    window.history.replaceState(null, '', '/?fn=custom&expr=x%5E3%20-%203x');
+    render(<App />);
+
+    expect(screen.getByTestId('btn-custom-fn')).toHaveAttribute('aria-pressed', 'true');
+    expect((screen.getByTestId('custom-expr-input') as HTMLInputElement).value).toBe('x^3 - 3x');
+    expect(screen.getByRole('img', { name: 'g(x) = x^3 - 3x' })).toBeInTheDocument();
+  });
 });

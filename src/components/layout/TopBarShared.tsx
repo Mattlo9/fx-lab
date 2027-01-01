@@ -20,6 +20,7 @@ export const FN_MONO_LABELS: Record<BaseFnId, string> = {
   sin: 'sin(x)',
   inv: '1/x',
   log2: 'log₂(x)',
+  custom: 'f(x)',
 };
 
 export interface ExportMenuContentProps {

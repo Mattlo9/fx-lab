@@ -1,3 +1,5 @@
+import { sampleCustomFunction } from './customAnalysis';
+import type { ParsedCustomFunction } from './customParser';
 import { evaluateTransformed, getAnchorPoint } from './functions';
 import { cleanZero, formatNumber, isZero } from './numbers';
 import type { Asymptote, BaseFnId, Point2D, SampledCurve, TransformParams, Viewport } from './types';
@@ -88,7 +90,14 @@ export function sampleFunction(
   params: TransformParams,
   viewport: Viewport,
   sampleCount = 360,
+  customSpec?: ParsedCustomFunction | null,
 ): SampledCurve {
+  if (fn === 'custom') {
+    if (!customSpec) {
+      return { segments: [], asymptotes: [], openPoints: [], closedPoints: [], anchor: null };
+    }
+    return sampleCustomFunction(customSpec, params, viewport, sampleCount);
+  }
   const spanX = viewport.xMax - viewport.xMin;
   const spanY = viewport.yMax - viewport.yMin;
   const marginX = 0.25 * spanX;

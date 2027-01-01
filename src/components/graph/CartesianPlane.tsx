@@ -7,12 +7,14 @@ import {
   PI_QUARTER,
   buildConstructionLayers,
   cleanZero,
+  evaluateCustomTransformed,
   evaluateTransformed,
   formatNumber,
   formatPiPlain,
   isZero,
   sampleFunction,
   type BaseFnId,
+  type ParsedCustomFunction,
   type Point2D,
   type TransformParams,
   type Viewport,
@@ -36,6 +38,7 @@ export interface TargetChallengeOverlay {
 
 export interface CartesianPlaneProps {
   fn: BaseFnId;
+  customSpec?: ParsedCustomFunction | null;
   params: TransformParams;
   showGhost: boolean;
   colorCoded: boolean;
@@ -64,6 +67,7 @@ interface HoverInfo {
 
 export const CartesianPlane = memo(function CartesianPlane({
   fn,
+  customSpec = null,
   params,
   showGhost,
   colorCoded,
@@ -209,12 +213,12 @@ export const CartesianPlane = memo(function CartesianPlane({
 
   const ghostSample = useMemo(() => {
     if (!showGhost) return null;
-    return sampleFunction(fn, DEFAULT_PARAMS, transform.visibleViewport, 360);
-  }, [fn, showGhost, transform.visibleViewport]);
+    return sampleFunction(fn, DEFAULT_PARAMS, transform.visibleViewport, 360, customSpec);
+  }, [fn, showGhost, transform.visibleViewport, customSpec]);
 
   const transformedSample = useMemo(
-    () => sampleFunction(fn, params, transform.visibleViewport, 400),
-    [fn, params, transform.visibleViewport],
+    () => sampleFunction(fn, params, transform.visibleViewport, 400, customSpec),
+    [fn, params, transform.visibleViewport, customSpec],
   );
 
   const targetSample = useMemo(() => {
@@ -234,8 +238,8 @@ export const CartesianPlane = memo(function CartesianPlane({
 
   const constructionLayers = useMemo(() => {
     if (!showSteps) return null;
-    return buildConstructionLayers(fn, params, transform.visibleViewport, 300);
-  }, [showSteps, fn, params, transform.visibleViewport]);
+    return buildConstructionLayers(fn, params, transform.visibleViewport, 300, customSpec);
+  }, [showSteps, fn, params, transform.visibleViewport, customSpec]);
 
   const ghostPath = useMemo(
     () => (ghostSample ? segmentsToSvgPath(ghostSample.segments, transform) : ''),
@@ -286,10 +290,22 @@ export const CartesianPlane = memo(function CartesianPlane({
       const snapPi = piMode && !event.shiftKey;
       const minH = snapPi ? -2 * Math.PI : -8;
       const maxH = snapPi ? 2 * Math.PI : 8;
-      const next = anchorPositionToHK(fn, params, pt.x, pt.y, step, minH, maxH, -8, 8, snapPi);
+      const next = anchorPositionToHK(
+        fn,
+        params,
+        pt.x,
+        pt.y,
+        step,
+        minH,
+        maxH,
+        -8,
+        8,
+        snapPi,
+        customSpec,
+      );
       onDragAnchor(next.h, next.k);
     },
-    [isDraggingAnchor, getPointerMathPoint, fn, params, piMode, onDragAnchor],
+    [isDraggingAnchor, getPointerMathPoint, fn, params, piMode, onDragAnchor, customSpec],
   );
 
   const handleAnchorPointerUp = useCallback(
@@ -333,10 +349,11 @@ export const CartesianPlane = memo(function CartesianPlane({
         -8,
         8,
         snapPi,
+        customSpec,
       );
       onDragAnchor(next.h, next.k);
     },
-    [anchor, fn, params, piMode, onDragAnchor],
+    [anchor, fn, params, piMode, onDragAnchor, customSpec],
   );
 
   const handleSvgPointerDown = useCallback(
@@ -367,7 +384,12 @@ export const CartesianPlane = memo(function CartesianPlane({
       const cursor = getPointerMathPoint(event.clientX, event.clientY);
       if (!cursor) return;
 
-      const yVal = evaluateTransformed(fn, params, cursor.x);
+      const yVal =
+        fn === 'custom'
+          ? customSpec
+            ? evaluateCustomTransformed(customSpec, params, cursor.x)
+            : null
+          : evaluateTransformed(fn, params, cursor.x);
       let curvePoint: Point2D | null = null;
       if (yVal !== null && Number.isFinite(yVal)) {
         const vis = currentTransform.visibleViewport;
@@ -377,7 +399,7 @@ export const CartesianPlane = memo(function CartesianPlane({
       }
       setHoverInfo({ cursor, curvePoint });
     },
-    [isPanning, isDraggingAnchor, onPan, getPointerMathPoint, fn, params],
+    [isPanning, isDraggingAnchor, onPan, getPointerMathPoint, fn, params, customSpec],
   );
 
   const handleSvgPointerUp = useCallback(
@@ -417,7 +439,10 @@ export const CartesianPlane = memo(function CartesianPlane({
   const anchorYText = anchor ? formatNumber(anchor.y) : '';
   const anchorCoordText = anchor ? `(${anchorXText}, ${anchorYText})` : '';
   const anchorXIsH = !(fn === 'log2' && !isZero(params.a));
-  const anchorYIsK = !(fn === 'exp' && !isZero(params.a));
+  const anchorYIsK = !(
+    (fn === 'exp' && !isZero(params.a)) ||
+    (fn === 'custom' && customSpec !== null && !isZero(params.a))
+  );
   const anchorColorX = colorCoded && anchorXIsH ? 'var(--param-h)' : 'var(--ink-primary)';
   const anchorColorY = colorCoded && anchorYIsK ? 'var(--param-k)' : 'var(--ink-primary)';
 

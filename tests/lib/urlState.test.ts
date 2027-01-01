@@ -63,4 +63,29 @@ describe('urlState', () => {
     });
     expect(query).toBe('?fn=sqrt&a=-1&b=-1&h=2&k=3&adv=1&steps=1&pi=0&ghost=0&colors=0');
   });
+
+  it('round-trips custom function expr and sanitizes/limits length to 200 chars', () => {
+    const query = serializeLabUrlParams({
+      fn: 'custom',
+      customExpr: '{ x^2, x < 0; x + 1, x >= 0 }',
+      params: DEFAULT_PARAMS,
+      showGhost: true,
+      colorCoded: true,
+      piAxisEnabled: true,
+      showSteps: false,
+      advancedMode: false,
+    });
+    expect(query).toContain('fn=custom');
+    expect(query).toContain('expr=');
+
+    const parsed = parseLabUrlParams(query);
+    expect(parsed.fn).toBe('custom');
+    expect(parsed.customExpr).toBe('{ x^2, x < 0; x + 1, x >= 0 }');
+
+    const overlong = `x+${'1+'.repeat(150)}1`;
+    const sanitized = parseLabUrlParams(`?fn=custom&expr=${encodeURIComponent(`\u0000${overlong}`)}`);
+    expect(sanitized.fn).toBe('custom');
+    expect(sanitized.customExpr?.length).toBe(200);
+    expect(sanitized.customExpr?.includes('\u0000')).toBe(false);
+  });
 });

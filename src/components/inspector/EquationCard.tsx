@@ -5,15 +5,20 @@ import { MathKatex } from '@/components/ui/MathKatex';
 import {
   PARAM_COLORS_DARK,
   PARAM_COLORS_LIGHT,
+  customSpecToLatex,
   describeTransformations,
   formatEquationLatex,
+  isClose,
+  isZero,
   type BaseFnId,
+  type ParsedCustomFunction,
   type ThemeMode,
   type TransformParams,
 } from '@/math';
 
 export interface EquationCardProps {
   fn: BaseFnId;
+  customSpec?: ParsedCustomFunction | null;
   params: TransformParams;
   colorCoded: boolean;
   theme: ThemeMode;
@@ -23,6 +28,7 @@ export interface EquationCardProps {
 
 export function EquationCard({
   fn,
+  customSpec = null,
   params,
   colorCoded,
   theme,
@@ -37,8 +43,16 @@ export function EquationCard({
     colorCoded,
     colors,
     piMode,
+    customSpec,
   });
-  const description = describeTransformations(fn, params, { piMode });
+  const description = describeTransformations(fn, params, { piMode, customSpec });
+  const isIdentity =
+    isClose(params.a, 1) &&
+    isClose(params.b, 1) &&
+    isZero(params.h) &&
+    isZero(params.k);
+  const showCustomBaseLine = fn === 'custom' && customSpec !== null && !isIdentity;
+  const customBaseLatex = showCustomBaseLine ? `f(x) = ${customSpecToLatex(customSpec)}` : null;
 
   useEffect(() => {
     return () => {
@@ -49,10 +63,15 @@ export function EquationCard({
   }, []);
 
   const handleCopy = async () => {
-    const plainLatex = formatEquationLatex(fn, params, { colorCoded: false, piMode });
+    const plainLatex = formatEquationLatex(fn, params, {
+      colorCoded: false,
+      piMode,
+      customSpec,
+    });
+    const fullLatex = customBaseLatex ? `${plainLatex}, \\quad ${customBaseLatex}` : plainLatex;
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(plainLatex);
+        await navigator.clipboard.writeText(fullLatex);
       }
       setCopied(true);
       if (timerRef.current !== null) {
@@ -112,13 +131,25 @@ export function EquationCard({
         </div>
       </div>
 
-      <div className="rounded-lg border border-hairline bg-elevated px-3.5 py-2.5 min-h-[60px] flex items-center justify-center overflow-x-auto overflow-y-hidden">
+      <div className="rounded-lg border border-hairline bg-elevated px-3.5 py-2.5 min-h-[60px] flex flex-col items-center justify-center gap-1 overflow-x-auto overflow-y-hidden">
         <MathKatex
           latex={equationLatex}
           displayMode
           ariaLabel={equationLatex}
           className="text-xl sm:text-2xl text-ink"
         />
+        {customBaseLatex && (
+          <div
+            data-testid="custom-base-latex-line"
+            className="border-t border-hairline/70 pt-1 w-full flex justify-center overflow-x-auto"
+          >
+            <MathKatex
+              latex={customBaseLatex}
+              ariaLabel={customBaseLatex}
+              className="text-xs text-ink-muted"
+            />
+          </div>
+        )}
       </div>
 
       <p

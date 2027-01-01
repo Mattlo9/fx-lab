@@ -206,6 +206,11 @@ export function buildDynamicHints(
         hint1: 'Observa la asíntota vertical para deducir h y si la rama crece o decrece.',
         hint2: `Asíntota en x = ${hLabel}, con a = ${aLabel} y k = ${kLabel}${bSuffix}.`,
       };
+    case 'custom':
+      return {
+        hint1: 'Compara el punto ancla y la forma de la curva base para ajustar h, k y a.',
+        hint2: `Usa a = ${aLabel}, h = ${hLabel} y k = ${kLabel}${bSuffix}.`,
+      };
   }
 }
 

@@ -89,9 +89,20 @@ export const BASE_FUNCTIONS: readonly BaseFunctionMeta[] = [
 ] as const;
 
 export const MVP_FN_IDS: readonly BaseFnId[] = ['quad', 'abs', 'sqrt', 'exp', 'sin'];
-export const ALL_FN_IDS: readonly BaseFnId[] = ['quad', 'abs', 'sqrt', 'exp', 'sin', 'inv', 'log2'];
+export const BUILT_IN_FN_IDS: readonly BaseFnId[] = ['quad', 'abs', 'sqrt', 'exp', 'sin', 'inv', 'log2'];
+export const ALL_FN_IDS: readonly BaseFnId[] = BUILT_IN_FN_IDS;
+
+const CUSTOM_FUNCTION_META: BaseFunctionMeta = {
+  id: 'custom',
+  labelLatex: 'f(x)',
+  nameEs: 'Personalizada',
+  anchorLabel: 'Punto ancla',
+  tier: 'v15',
+  plainSymbol: 'f(x)',
+};
 
 export function getFunctionMeta(fn: BaseFnId): BaseFunctionMeta {
+  if (fn === 'custom') return CUSTOM_FUNCTION_META;
   const found = BASE_FUNCTIONS.find((item) => item.id === fn);
   if (!found) {
     throw new Error(`Función base desconocida: ${fn}`);
@@ -128,6 +139,8 @@ export function evaluateBase(fn: BaseFnId, u: number): number | null {
       if (u <= 1e-12) return null;
       result = Math.log2(u);
       break;
+    case 'custom':
+      return null;
   }
 
   return Number.isFinite(result) ? cleanZero(result) : null;
@@ -226,6 +239,14 @@ export function getAnchorPoint(fn: BaseFnId, params: TransformParams): AnchorPoi
         kind: 'solid',
         draggable: true,
       };
+    case 'custom':
+      return {
+        x: cleanZero(h),
+        y: cleanZero(k),
+        label: 'Centro',
+        kind: 'center',
+        draggable: true,
+      };
   }
 }
 
@@ -265,6 +286,7 @@ const WITNESS_BASE_POINTS: Record<BaseFnId, readonly { x: number; y: number }[]>
     { x: 1, y: 0 },
     { x: 2, y: 1 },
   ],
+  custom: [],
 };
 
 export function getWitnessPoints(

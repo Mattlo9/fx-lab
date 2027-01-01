@@ -11,9 +11,13 @@ import { TopBar } from '@/components/layout/TopBar';
 import { exportGraphAsPng, exportGraphAsSvg } from '@/lib/exportGraph';
 import {
   BASE_FUNCTIONS,
+  customSpecToPlainUnicode,
   describeTransformations,
   formatEquationLatex,
+  getCustomWitnessPoints,
   getWitnessPoints,
+  isClose,
+  isZero,
 } from '@/math';
 import { useLabState } from '@/state/useLabState';
 
@@ -28,9 +32,16 @@ export default function App() {
     [lab.setParamsPartial],
   );
 
+  const customSpec = lab.parsedCustom.ok ? lab.parsedCustom.spec : null;
+
   const witnessRows = useMemo(
-    () => getWitnessPoints(lab.fn, lab.params, lab.isPiMode),
-    [lab.fn, lab.params, lab.isPiMode],
+    () =>
+      lab.fn === 'custom'
+        ? customSpec
+          ? getCustomWitnessPoints(customSpec, lab.params)
+          : []
+        : getWitnessPoints(lab.fn, lab.params, lab.isPiMode),
+    [lab.fn, lab.params, lab.isPiMode, customSpec],
   );
 
   const targetChallenge = useMemo(() => {
@@ -55,17 +66,31 @@ export default function App() {
     }
   }, [lab.getShareUrl]);
 
-  const buildExportOptions = useCallback(
-    () => ({
+  const buildExportOptions = useCallback(() => {
+    const isIdentity =
+      isClose(lab.params.a, 1) &&
+      isClose(lab.params.b, 1) &&
+      isZero(lab.params.h) &&
+      isZero(lab.params.k);
+    const titleText =
+      lab.fn === 'custom' && customSpec
+        ? isIdentity
+          ? `g(x) = ${customSpecToPlainUnicode(customSpec)}`
+          : `g(x) = ${formatEquationLatex(lab.fn, lab.params, { colorCoded: false, piMode: lab.isPiMode, includePrefix: false, customSpec })} con f(x) = ${customSpecToPlainUnicode(customSpec)}`
+        : formatEquationLatex(lab.fn, lab.params, {
+            colorCoded: false,
+            piMode: lab.isPiMode,
+            customSpec,
+          });
+    return {
       theme: lab.theme,
-      titleText: formatEquationLatex(lab.fn, lab.params, {
-        colorCoded: false,
+      titleText,
+      subtitleText: describeTransformations(lab.fn, lab.params, {
         piMode: lab.isPiMode,
+        customSpec,
       }),
-      subtitleText: describeTransformations(lab.fn, lab.params, { piMode: lab.isPiMode }),
-    }),
-    [lab.theme, lab.fn, lab.params, lab.isPiMode],
-  );
+    };
+  }, [lab.theme, lab.fn, lab.params, lab.isPiMode, customSpec]);
 
   const handleExportPng = useCallback(async () => {
     if (!plotSvgRef.current) return;
@@ -117,6 +142,7 @@ export default function App() {
           <div className="lg:col-span-7 xl:col-span-8 min-h-0 flex flex-col">
             <CartesianPlane
               fn={lab.fn}
+              customSpec={customSpec}
               params={lab.params}
               showGhost={lab.showGhost}
               colorCoded={lab.colorCoded}
@@ -160,6 +186,7 @@ export default function App() {
 
             <EquationCard
               fn={lab.fn}
+              customSpec={customSpec}
               params={lab.params}
               colorCoded={lab.colorCoded}
               theme={lab.theme}
@@ -172,6 +199,10 @@ export default function App() {
                 value={lab.fn}
                 onChange={lab.setFn}
                 functions={BASE_FUNCTIONS}
+                hideCustom={isChallengeMode}
+                customExpr={lab.customExpr}
+                parsedCustom={lab.parsedCustom}
+                onChangeCustomExpr={lab.setCustomExpr}
               />
 
               <div className="border-t border-hairline pt-2.5">
@@ -191,6 +222,7 @@ export default function App() {
 
               <DomainRangeCard
                 fn={lab.fn}
+                customSpec={customSpec}
                 params={lab.params}
                 colorCoded={lab.colorCoded}
                 theme={lab.theme}

@@ -172,5 +172,13 @@ export function computeDomainRange(
         isConstant: false,
       };
     }
+
+    case 'custom':
+      return {
+        domainLatex: '\\text{—}',
+        rangeLatex: '\\text{—}',
+        isEmpty: false,
+        isConstant: false,
+      };
   }
 }

@@ -14,12 +14,14 @@ import {
   getChallengeSignature,
   getCuratedChallengesByLevel,
   loadChallengeProgress,
+  parseCustomFunction,
   saveChallengeProgress,
   verifyChallengeMatch,
   type BaseFnId,
   type ChallengeLevel,
   type ChallengeProgress,
   type ChallengeSpec,
+  type CustomParseResult,
   type MatchVerificationResult,
   type ParamKey,
   type Point2D,
@@ -29,6 +31,8 @@ import {
 } from '@/math';
 
 export type LabMode = 'explore' | 'challenge';
+
+export const DEFAULT_CUSTOM_EXPR = 'sqrt(9 - x^2)';
 
 export const DEFAULT_VIEWPORT: Viewport = {
   xMin: -10,
@@ -92,6 +96,8 @@ const NO_MATCH: MatchVerificationResult = { matched: false, maxError: Infinity, 
 export interface LabStateController {
   mode: LabMode;
   fn: BaseFnId;
+  customExpr: string;
+  parsedCustom: CustomParseResult;
   params: TransformParams;
   showGhost: boolean;
   colorCoded: boolean;
@@ -114,6 +120,7 @@ export interface LabStateController {
   // Actions
   setMode: (mode: LabMode) => void;
   setFn: (fn: BaseFnId) => void;
+  setCustomExpr: (expr: string) => void;
   setParam: (key: ParamKey, value: number) => void;
   setParamsPartial: (patch: Partial<TransformParams>) => void;
   setHoveredWitnessIndex: (index: number | null) => void;
@@ -140,6 +147,9 @@ export function useLabState(): LabStateController {
 
   const [mode, setModeState] = useState<LabMode>(initialUrl.mode ?? 'explore');
   const [fn, setFnState] = useState<BaseFnId>(initialUrl.fn ?? 'quad');
+  const [customExpr, setCustomExprState] = useState<string>(
+    initialUrl.customExpr ?? DEFAULT_CUSTOM_EXPR,
+  );
   const [params, setParams] = useState<TransformParams>(initialUrl.params ?? DEFAULT_PARAMS);
   const [showGhost, setShowGhost] = useState<boolean>(initialUrl.showGhost ?? true);
   const [colorCoded, setColorCoded] = useState<boolean>(initialUrl.colorCoded ?? true);
@@ -175,7 +185,7 @@ export function useLabState(): LabStateController {
   useEffect(() => {
     if (typeof window === 'undefined' || !window.history?.replaceState) return;
     const query = serializeLabUrlParams(
-      { fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode },
+      { fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode, customExpr },
       { alwaysIncludeCore: false },
     );
     const nextUrl = `${window.location.pathname}${query}${window.location.hash}`;
@@ -183,7 +193,12 @@ export function useLabState(): LabStateController {
     if (nextUrl !== currentUrl) {
       window.history.replaceState(null, '', nextUrl);
     }
-  }, [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode]);
+  }, [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode, customExpr]);
+
+  const parsedCustom = useMemo<CustomParseResult>(
+    () => parseCustomFunction(customExpr),
+    [customExpr],
+  );
 
   const challengeResult = useMemo<MatchVerificationResult>(() => {
     if (mode !== 'challenge') return NO_MATCH;
@@ -227,10 +242,13 @@ export function useLabState(): LabStateController {
     (nextMode: LabMode) => {
       setModeState(nextMode);
       if (nextMode === 'challenge') {
+        if (fn === 'custom') {
+          setFnState('quad');
+        }
         applyChallenge(activeChallenge);
       }
     },
-    [activeChallenge, applyChallenge],
+    [fn, activeChallenge, applyChallenge],
   );
 
   const setChallengeLevel = useCallback(
@@ -285,6 +303,11 @@ export function useLabState(): LabStateController {
 
   const setFn = useCallback((nextFn: BaseFnId) => {
     setFnState(nextFn);
+    setHoveredWitnessIndex(null);
+  }, []);
+
+  const setCustomExpr = useCallback((expr: string) => {
+    setCustomExprState(expr);
     setHoveredWitnessIndex(null);
   }, []);
 
@@ -414,8 +437,9 @@ export function useLabState(): LabStateController {
         showSteps,
         advancedMode,
         mode,
+        customExpr,
       }),
-    [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode],
+    [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode, customExpr],
   );
 
   // Keyboard shortcut: press R (outside inputs) to reset parameters and center plane
@@ -443,6 +467,8 @@ export function useLabState(): LabStateController {
   return {
     mode,
     fn,
+    customExpr,
+    parsedCustom,
     params,
     showGhost,
     colorCoded,
@@ -463,6 +489,7 @@ export function useLabState(): LabStateController {
     challengeResult,
     setMode,
     setFn,
+    setCustomExpr,
     setParam,
     setParamsPartial,
     setHoveredWitnessIndex,

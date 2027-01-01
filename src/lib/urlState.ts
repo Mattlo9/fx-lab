@@ -18,9 +18,18 @@ export interface UrlLabSnapshot {
   showSteps: boolean;
   advancedMode: boolean;
   mode?: 'explore' | 'challenge';
+  customExpr?: string;
 }
 
-const VALID_FN_SET = new Set<string>(ALL_FN_IDS);
+const MAX_URL_EXPR_LENGTH = 200;
+const VALID_FN_SET = new Set<string>([...ALL_FN_IDS, 'custom']);
+
+function sanitizeUrlExpr(raw: string | null): string | undefined {
+  if (raw === null) return undefined;
+  const cleaned = raw.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  if (!cleaned) return undefined;
+  return cleaned.slice(0, MAX_URL_EXPR_LENGTH);
+}
 
 function parseBoolFlag(raw: string | null): boolean | undefined {
   if (raw === null) return undefined;
@@ -87,6 +96,11 @@ export function parseLabUrlParams(search: string): Partial<UrlLabSnapshot> {
     result.mode = modeRaw;
   }
 
+  const expr = sanitizeUrlExpr(urlParams.get('expr'));
+  if (expr !== undefined) {
+    result.customExpr = expr;
+  }
+
   // Infer advancedMode automatically if URL specifies a non-identity b parameter
   if (b !== undefined && !isClose(b, 1)) {
     result.advancedMode = true;
@@ -109,6 +123,7 @@ export function serializeLabUrlParams(
     showSteps,
     advancedMode,
     mode = 'explore',
+    customExpr,
   } = snapshot;
 
   const isAllDefault =
@@ -130,6 +145,12 @@ export function serializeLabUrlParams(
 
   const q = new URLSearchParams();
   q.set('fn', fn);
+  if (fn === 'custom' && customExpr) {
+    const safeExpr = sanitizeUrlExpr(customExpr);
+    if (safeExpr) {
+      q.set('expr', safeExpr);
+    }
+  }
   q.set('a', formatNumber(params.a, 4));
   if (advancedMode || !isClose(params.b, 1)) {
     q.set('b', formatNumber(params.b, 4));
