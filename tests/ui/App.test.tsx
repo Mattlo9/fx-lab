@@ -460,6 +460,8 @@ describe('App V2 Classroom lab', () => {
     fireEvent.click(screen.getByTestId('custom-preset-rational-asymptote'));
     expect(screen.getByRole('img', { name: 'g(x) = \\frac{x + 1}{x - 2}' })).toBeInTheDocument();
     expect(screen.getByTestId('asymptote-x')).toHaveTextContent('x = 2');
+    expect(screen.getByText('asínt. v.')).toBeInTheDocument();
+    expect(screen.queryByText('x = h')).not.toBeInTheDocument();
 
     // Transform custom function -> shows g(x) = a f(...) + k, algebraic bridge, expanded form, and discrete base f(x) line
     fireEvent.click(screen.getByTestId('toggle-advanced-mode'));

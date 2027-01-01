@@ -475,13 +475,19 @@ export const CartesianPlane = memo(function CartesianPlane({
     .filter(({ px }) => px >= -4 && px <= transform.width + 4)
     .sort((p, q) => p.px - q.px);
 
-  const placedXLabelPx: number[] = [];
+  const placedLabelBoxes: Array<{ left: number; right: number }> = [];
   const labelVisibilityByValue = new Map<number, boolean>();
   for (const item of visibleVerticalAsymptotes) {
-    const canPlace = placedXLabelPx.every((prev) => Math.abs(prev - item.px) >= 62);
+    const alignEnd = item.px > transform.width - 76;
+    const estWidth = item.asym.labelLatex.length * 6.8 + 8;
+    const left = alignEnd ? item.px - 8 - estWidth : item.px + 8;
+    const right = alignEnd ? item.px - 8 : item.px + 8 + estWidth;
+    const canPlace = placedLabelBoxes.every(
+      (box) => right + 4 <= box.left || left - 4 >= box.right,
+    );
     labelVisibilityByValue.set(item.asym.value, canPlace);
     if (canPlace) {
-      placedXLabelPx.push(item.px);
+      placedLabelBoxes.push({ left, right });
     }
   }
 
@@ -534,7 +540,7 @@ export const CartesianPlane = memo(function CartesianPlane({
               aria-hidden="true"
             />
             <span className="caption-4 text-ink-muted font-mono">
-              {hasMultipleVerticalAsymptotes ? 'asínt. v.' : 'x = h'}
+              {hasMultipleVerticalAsymptotes || fn === 'custom' ? 'asínt. v.' : 'x = h'}
             </span>
           </div>
         )}
