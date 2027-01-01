@@ -73,6 +73,7 @@ const DOMAIN_RANGE_MATRIX: MatrixCase[] = [
   { label: 'tan b=2', fn: 'tan', params: { a: 1, b: 2, h: 0, k: 0 }, domain: '\\mathbb{R} \\setminus \\left\\{\\frac{\\pi}{4} + \\frac{n\\pi}{2}\\right\\}', range: '(-\\infty, \\infty)' },
   { label: 'tan shifted h=1 b=1', fn: 'tan', params: { a: 2, b: 1, h: 1, k: -1 }, domain: '\\mathbb{R} \\setminus \\left\\{1 + \\frac{\\pi}{2} + n\\pi\\right\\}', range: '(-\\infty, \\infty)' },
   { label: 'tan a=0', fn: 'tan', params: { a: 0, b: 1, h: 0, k: 3 }, domain: '\\mathbb{R} \\setminus \\left\\{\\frac{\\pi}{2} + n\\pi\\right\\}', range: '\\{3\\}', isConstant: true },
+  { label: 'tan tiny b=0.001', fn: 'tan', params: { a: 1, b: 0.001, h: 0, k: 0 }, domain: '\\mathbb{R} \\setminus \\left\\{\\frac{\\pi}{0.002} + \\frac{n\\pi}{0.001}\\right\\}', range: '(-\\infty, \\infty)' },
   { label: 'tan b=0', fn: 'tan', params: { a: 2, b: 0, h: 0, k: 3 }, domain: '(-\\infty, \\infty)', range: '\\{3\\}', isConstant: true },
   // inv2
   { label: 'inv2 a>0', fn: 'inv2', params: { a: 1, b: 1, h: 2, k: -3 }, domain: '(-\\infty, 2) \\cup (2, \\infty)', range: '(-3, \\infty)' },

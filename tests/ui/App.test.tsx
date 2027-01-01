@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import App from '@/App';
+import { FunctionSelector } from '@/components/inspector/FunctionSelector';
 
 function selectCategory(categoryId: 'algebraic' | 'transcendental' | 'graphical') {
   fireEvent.click(screen.getByTestId(`fn-category-${categoryId}`));
@@ -274,5 +275,18 @@ describe('App V2 Classroom lab', () => {
 
     fireEvent.click(screen.getByTestId('btn-random-challenge'));
     expect(screen.getByTestId('challenge-status')).toHaveTextContent('Iguala la curva Meta');
+  });
+
+  it('re-syncs FunctionSelector category when value changes externally within the same category', () => {
+    const { rerender } = render(<FunctionSelector value="cube" onChange={() => {}} />);
+    expect(screen.getByTestId('fn-category-algebraic')).toHaveAttribute('aria-pressed', 'true');
+
+    // User browses Transcendental without picking a function
+    selectCategory('transcendental');
+    expect(screen.getByTestId('fn-category-transcendental')).toHaveAttribute('aria-pressed', 'true');
+
+    // External update switches cube -> quad (still algebraic)
+    rerender(<FunctionSelector value="quad" onChange={() => {}} />);
+    expect(screen.getByTestId('fn-category-algebraic')).toHaveAttribute('aria-pressed', 'true');
   });
 });

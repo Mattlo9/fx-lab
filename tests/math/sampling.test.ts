@@ -145,4 +145,18 @@ describe('sampleFunction', () => {
     expect(tanZero.openPoints.length).toBeGreaterThanOrEqual(2);
     expect(tanZero.openPoints.every((p) => p.y === 2)).toBe(true);
   });
+
+  it('never connects tan(4x) branches across poles even when pole count exceeds MAX_TAN_POLES', () => {
+    const params = { a: 1, b: 4, h: 0, k: 0 };
+    const wideVp: Viewport = { xMin: -20, xMax: 20, yMin: -10, yMax: 10 };
+    const sampled = sampleFunction('tan', params, wideVp, 400, true);
+
+    expect(sampled.segments.length).toBeGreaterThan(0);
+    for (const segment of sampled.segments) {
+      const branches = segment.map((p) =>
+        Math.floor((params.b * (p.x - params.h) + Math.PI / 2) / Math.PI),
+      );
+      expect(new Set(branches).size).toBe(1);
+    }
+  });
 });

@@ -1,4 +1,8 @@
 import {
+  formatTanExcludedExprLatex,
+  formatTanExcludedExprUnicode,
+} from './domainRange';
+import {
   PARAM_COLORS_LIGHT,
   hasUnitValueAtZero,
   isTrigFn,
@@ -70,6 +74,8 @@ export function formatEquationLatex(
       restriction = b > 0 ? ` \\quad (x > ${hSignedTok})` : ` \\quad (x < ${hSignedTok})`;
     } else if ((fn === 'inv' || fn === 'inv2') && !isZero(b)) {
       restriction = ` \\quad (x \\neq ${hSignedTok})`;
+    } else if (fn === 'tan' && !isZero(b)) {
+      restriction = ` \\quad (x \\neq ${formatTanExcludedExprLatex(hClean, b, hSignedTok)})`;
     } else if (fn === 'poly' && !isZero(b)) {
       const halfSpan = 4 / Math.abs(b);
       const minX = formatNumber(cleanZero(hClean - halfSpan));
@@ -269,6 +275,8 @@ export function formatEquationPlainUnicode(
       restriction = b > 0 ? ` (x > ${hSignedStr})` : ` (x < ${hSignedStr})`;
     } else if ((fn === 'inv' || fn === 'inv2') && !isZero(b)) {
       restriction = ` (x ≠ ${hSignedStr})`;
+    } else if (fn === 'tan' && !isZero(b)) {
+      restriction = ` (x ≠ ${formatTanExcludedExprUnicode(hClean, b, hSignedStr)})`;
     } else if (fn === 'poly' && !isZero(b)) {
       const halfSpan = 4 / Math.abs(b);
       const minX = formatNumberUnicode(cleanZero(hClean - halfSpan));

@@ -229,7 +229,6 @@ export function sampleFunction(
   let current: Point2D[] = [];
   let prevPoint: Point2D | null = null;
   let prevInClip = false;
-  let poleIdx = 0;
 
   const flushSegment = () => {
     if (current.length >= 2) {
@@ -251,20 +250,12 @@ export function sampleFunction(
       }
     }
 
-    // Explicit branch break across any periodic pole for tan(x)
-    if (fn === 'tan' && tanPoles.length > 0 && prevPoint !== null) {
-      while (poleIdx < tanPoles.length && tanPoles[poleIdx] < prevPoint.x) {
-        poleIdx += 1;
-      }
-      let crossedPole = false;
-      while (poleIdx < tanPoles.length && tanPoles[poleIdx] <= x) {
-        const pole = tanPoles[poleIdx];
-        if ((prevPoint.x < pole && x >= pole) || (prevPoint.x <= pole && x > pole)) {
-          crossedPole = true;
-        }
-        poleIdx += 1;
-      }
-      if (crossedPole) {
+    // Explicit branch break across any periodic pole for tan(x) via O(1) branch index
+    // (decoupled from MAX_TAN_POLES so zoomed-out views never connect across asymptotes)
+    if (fn === 'tan' && !isZero(params.b) && prevPoint !== null) {
+      const prevBranch = Math.floor((params.b * (prevPoint.x - params.h) + Math.PI / 2) / Math.PI);
+      const currBranch = Math.floor((params.b * (x - params.h) + Math.PI / 2) / Math.PI);
+      if (prevBranch !== currBranch) {
         flushSegment();
         prevPoint = null;
         prevInClip = false;

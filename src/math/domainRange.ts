@@ -23,6 +23,12 @@ function gcdInt(x: number, y: number): number {
   return a || 1;
 }
 
+function formatSafePositiveDenom(value: number): string {
+  const fixed = formatNumber(value, 4);
+  if (fixed !== '0') return fixed;
+  return value.toExponential(1).replace('+', '');
+}
+
 function formatPiTermLatex(numerator: number, denominator: number, withN: boolean): string {
   const g = gcdInt(numerator, denominator);
   const num = Math.round(numerator) / g;
@@ -36,7 +42,20 @@ function formatPiTermLatex(numerator: number, denominator: number, withN: boolea
   return `\\frac{${numPart}}{${den}}`;
 }
 
-function formatTanExcludedLatex(h: number, b: number, hTok: string): string {
+function formatPiTermUnicode(numerator: number, denominator: number, withN: boolean): string {
+  const g = gcdInt(numerator, denominator);
+  const num = Math.round(numerator) / g;
+  const den = Math.round(denominator) / g;
+  const sym = withN ? 'nπ' : 'π';
+
+  if (den === 1) {
+    return num === 1 ? sym : `${num}${sym}`;
+  }
+  const numPart = num === 1 ? sym : `${num}${sym}`;
+  return `${numPart}/${den}`;
+}
+
+export function formatTanExcludedExprLatex(h: number, b: number, hTok: string): string {
   const absB = Math.abs(b);
   let halfStr: string;
   let periodStr: string;
@@ -46,14 +65,32 @@ function formatTanExcludedLatex(h: number, b: number, hTok: string): string {
     halfStr = formatPiTermLatex(100, 2 * scaledB, false);
     periodStr = formatPiTermLatex(100, scaledB, true);
   } else {
-    halfStr = `\\frac{\\pi}{${formatNumber(2 * absB)}}`;
-    periodStr = `\\frac{n\\pi}{${formatNumber(absB)}}`;
+    halfStr = `\\frac{\\pi}{${formatSafePositiveDenom(2 * absB)}}`;
+    periodStr = `\\frac{n\\pi}{${formatSafePositiveDenom(absB)}}`;
   }
 
-  if (isZero(h)) {
-    return `\\mathbb{R} \\setminus \\left\\{${halfStr} + ${periodStr}\\right\\}`;
+  return isZero(h) ? `${halfStr} + ${periodStr}` : `${hTok} + ${halfStr} + ${periodStr}`;
+}
+
+export function formatTanExcludedExprUnicode(h: number, b: number, hStr: string): string {
+  const absB = Math.abs(b);
+  let halfStr: string;
+  let periodStr: string;
+
+  const scaledB = Math.round(absB * 100);
+  if (scaledB > 0 && isClose(absB, scaledB / 100, 1e-6)) {
+    halfStr = formatPiTermUnicode(100, 2 * scaledB, false);
+    periodStr = formatPiTermUnicode(100, scaledB, true);
+  } else {
+    halfStr = `π/${formatSafePositiveDenom(2 * absB)}`;
+    periodStr = `nπ/${formatSafePositiveDenom(absB)}`;
   }
-  return `\\mathbb{R} \\setminus \\left\\{${hTok} + ${halfStr} + ${periodStr}\\right\\}`;
+
+  return isZero(h) ? `${halfStr} + ${periodStr}` : `${hStr} + ${halfStr} + ${periodStr}`;
+}
+
+function formatTanExcludedLatex(h: number, b: number, hTok: string): string {
+  return `\\mathbb{R} \\setminus \\left\\{${formatTanExcludedExprLatex(h, b, hTok)}\\right\\}`;
 }
 
 export function computeDomainRange(

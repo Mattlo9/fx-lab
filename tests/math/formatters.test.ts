@@ -147,6 +147,12 @@ describe('formatEquationLatex', () => {
     );
     expect(formatEquationLatex('inv2', { a: 0, b: 1, h: 2, k: 1 })).toBe('g(x) = 1 \\quad (x \\neq 2)');
     expect(formatEquationLatex('inv2', { a: 1, b: 0, h: 2, k: 1 })).toBe('g(x) = \\text{No definida}');
+    expect(formatEquationLatex('tan', { a: 0, b: 1, h: 0, k: 3 })).toBe(
+      'g(x) = 3 \\quad (x \\neq \\frac{\\pi}{2} + n\\pi)',
+    );
+    expect(formatEquationLatex('tan', { a: 0, b: 2, h: 1, k: -1 })).toBe(
+      'g(x) = -1 \\quad (x \\neq 1 + \\frac{\\pi}{4} + \\frac{n\\pi}{2})',
+    );
 
     expect(formatEquationLatex('poly', DEFAULT_PARAMS)).toBe('g(x) = f(x)');
     expect(formatEquationLatex('poly', { a: -2, b: 1, h: 1, k: 3 })).toBe('g(x) = -2f(x - 1) + 3');
@@ -190,5 +196,12 @@ describe('formatEquationPlainUnicode', () => {
     expect(formatEquationPlainUnicode('inv2', { a: 0, b: 1, h: 2, k: 3 })).toBe(
       'g(x) = 3 (x ≠ 2)',
     );
+    expect(formatEquationPlainUnicode('tan', { a: 0, b: 1, h: 0, k: 3 })).toBe(
+      'g(x) = 3 (x ≠ π/2 + nπ)',
+    );
+    expect(formatEquationPlainUnicode('tan', { a: 0, b: 2, h: 1, k: -1 })).toBe(
+      'g(x) = −1 (x ≠ 1 + π/4 + nπ/2)',
+    );
+    expect(formatEquationPlainUnicode('tan', { a: 0, b: 1, h: 0, k: 3 })).not.toContain('\\');
   });
 });

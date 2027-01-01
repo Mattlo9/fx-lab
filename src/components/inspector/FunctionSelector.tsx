@@ -29,7 +29,7 @@ export function FunctionSelector({
   // Sync visible category automatically whenever value changes externally (URL, Challenge, etc.)
   useEffect(() => {
     setActiveCategory(activeMeta.category);
-  }, [activeMeta.category]);
+  }, [value, activeMeta.category]);
 
   const categoryFunctions = useMemo(
     () => functions.filter((item) => item.category === activeCategory),
