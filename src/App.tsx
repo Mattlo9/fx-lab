@@ -192,7 +192,6 @@ export default function App() {
                   hideAdvanced={hideAdvanced}
                   onChangeParam={lab.setParam}
                   onChangeExpandedC={lab.setExpandedC}
-                  onChangeEquationForm={lab.setEquationForm}
                   onToggleAdvancedMode={lab.toggleAdvancedMode}
                   onReset={lab.resetParams}
                 />

@@ -28,7 +28,6 @@ export interface ParametersPanelProps {
   hideAdvanced?: boolean;
   onChangeParam: (key: ParamKey, value: number) => void;
   onChangeExpandedC?: (c: number) => void;
-  onChangeEquationForm?: (form: EquationForm) => void;
   onToggleAdvancedMode: () => void;
   onReset: () => void;
 }
@@ -52,7 +51,9 @@ export function ParametersPanel({
   const bIsZero = isZero(params.b);
   const expandedC = computeExpandedC(params.b, params.h);
   const hMax = piMode ? PI_H_BOUNDS.max : PARAM_BOUNDS.h.max;
-  const maxC = bIsZero ? 8 : Math.max(8, Math.abs(params.b) * hMax);
+  const cStep = piMode ? PI_QUARTER : 0.5;
+  const rawMaxC = bIsZero ? hMax : Math.abs(params.b) * hMax;
+  const maxC = Math.max(cStep, Math.ceil(rawMaxC / cStep - 1e-9) * cStep);
   return (
     <section aria-labelledby="heading-params" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
@@ -123,10 +124,12 @@ export function ParametersPanel({
               defaultValue={0}
               min={-maxC}
               max={maxC}
-              step={piMode ? PI_QUARTER : 0.5}
+              step={cStep}
               accentVar="var(--param-h)"
               colorCoded={colorCoded}
               disabled={bIsZero}
+              disabledReason="h = −c/b no está definido cuando b = 0"
+              alwaysShowHint
               formatDisplay={piMode ? formatPiPlain : undefined}
               parseDraft={piMode ? parseNumericOrPi : undefined}
               hintTag={
@@ -138,6 +141,7 @@ export function ParametersPanel({
             />
             {bIsZero && (
               <p
+                role="alert"
                 data-testid="expanded-c-zero-note"
                 className="caption-5 text-ink-muted -mt-1 px-1"
               >

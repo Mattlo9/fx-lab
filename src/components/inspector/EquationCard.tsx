@@ -9,6 +9,7 @@ import {
   describeTransformations,
   formatAlgebraicBridgeLatex,
   formatEquationLatex,
+  isZero,
   type BaseFnId,
   type EquationForm,
   type ThemeMode,
@@ -48,14 +49,15 @@ export function EquationCard({
     piMode,
     form: equationForm,
   });
-  const bridgeLatex = showFormToggle
-    ? formatAlgebraicBridgeLatex(params, {
-        colorCoded,
-        colors,
-        piMode,
-        form: equationForm,
-      })
-    : null;
+  const bridgeLatex =
+    showFormToggle && !isZero(params.a)
+      ? formatAlgebraicBridgeLatex(params, {
+          colorCoded,
+          colors,
+          piMode,
+          form: equationForm,
+        })
+      : null;
   const description = describeTransformations(fn, params, { piMode });
 
   useEffect(() => {

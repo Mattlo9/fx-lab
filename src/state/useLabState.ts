@@ -150,10 +150,13 @@ export function useLabState(): LabStateController {
   const [showGhost, setShowGhost] = useState<boolean>(initialUrl.showGhost ?? true);
   const [colorCoded, setColorCoded] = useState<boolean>(initialUrl.colorCoded ?? true);
   const [piAxisEnabled, setPiAxisEnabled] = useState<boolean>(initialUrl.piAxisEnabled ?? true);
+  const initialAdvancedMode = initialUrl.advancedMode ?? false;
   const [showSteps, setShowSteps] = useState<boolean>(initialUrl.showSteps ?? false);
-  const [advancedMode, setAdvancedMode] = useState<boolean>(initialUrl.advancedMode ?? false);
+  const [advancedMode, setAdvancedMode] = useState<boolean>(initialAdvancedMode);
   const [equationForm, setEquationFormState] = useState<EquationForm>(
-    initialUrl.mode === 'challenge' ? 'factored' : (initialUrl.equationForm ?? 'factored'),
+    initialUrl.mode === 'challenge' || !initialAdvancedMode
+      ? 'factored'
+      : (initialUrl.equationForm ?? 'factored'),
   );
   const [hoveredWitnessIndex, setHoveredWitnessIndex] = useState<number | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
