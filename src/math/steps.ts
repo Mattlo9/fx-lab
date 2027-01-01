@@ -79,7 +79,7 @@ export function buildConstructionLayers(
       latex: formatEquationLatex(fn, step1Params, { includePrefix: false, customSpec }),
       params: step1Params,
       colorVar: 'var(--param-h)',
-      sampled: sampleFunction(fn, step1Params, viewport, sampleCount, customSpec),
+      sampled: sampleFunction(fn, step1Params, viewport, sampleCount, false, customSpec),
     });
   }
 
@@ -92,7 +92,7 @@ export function buildConstructionLayers(
       latex: formatEquationLatex(fn, step2Params, { includePrefix: false, customSpec }),
       params: step2Params,
       colorVar: 'var(--param-a)',
-      sampled: sampleFunction(fn, step2Params, viewport, sampleCount, customSpec),
+      sampled: sampleFunction(fn, step2Params, viewport, sampleCount, false, customSpec),
     });
   }
 

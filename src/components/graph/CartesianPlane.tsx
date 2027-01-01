@@ -44,7 +44,7 @@ export interface CartesianPlaneProps {
   showGhost: boolean;
   colorCoded: boolean;
   piMode: boolean;
-  isSinFn: boolean;
+  isTrigFn: boolean;
   showSteps: boolean;
   witnessRows: WitnessPointRow[];
   hoveredWitnessIndex: number | null;
@@ -73,7 +73,7 @@ export const CartesianPlane = memo(function CartesianPlane({
   showGhost,
   colorCoded,
   piMode,
-  isSinFn,
+  isTrigFn,
   showSteps,
   witnessRows,
   hoveredWitnessIndex,
@@ -214,12 +214,12 @@ export const CartesianPlane = memo(function CartesianPlane({
 
   const ghostSample = useMemo(() => {
     if (!showGhost) return null;
-    return sampleFunction(fn, DEFAULT_PARAMS, transform.visibleViewport, 360, customSpec);
-  }, [fn, showGhost, transform.visibleViewport, customSpec]);
+    return sampleFunction(fn, DEFAULT_PARAMS, transform.visibleViewport, 360, piMode, customSpec);
+  }, [fn, showGhost, transform.visibleViewport, piMode, customSpec]);
 
   const transformedSample = useMemo(
-    () => sampleFunction(fn, params, transform.visibleViewport, 400, customSpec),
-    [fn, params, transform.visibleViewport, customSpec],
+    () => sampleFunction(fn, params, transform.visibleViewport, 400, piMode, customSpec),
+    [fn, params, transform.visibleViewport, piMode, customSpec],
   );
 
   const targetSample = useMemo(() => {
@@ -229,8 +229,9 @@ export const CartesianPlane = memo(function CartesianPlane({
       targetChallenge.params,
       transform.visibleViewport,
       400,
+      piMode,
     );
-  }, [targetChallenge, transform.visibleViewport]);
+  }, [targetChallenge, transform.visibleViewport, piMode]);
 
   const targetPath = useMemo(
     () => (targetSample ? segmentsToSvgPath(targetSample.segments, transform) : ''),
@@ -439,9 +440,9 @@ export const CartesianPlane = memo(function CartesianPlane({
   const anchorXText = anchor ? (piMode ? formatPiPlain(anchor.x) : formatNumber(anchor.x)) : '';
   const anchorYText = anchor ? formatNumber(anchor.y) : '';
   const anchorCoordText = anchor ? `(${anchorXText}, ${anchorYText})` : '';
-  const anchorXIsH = !(fn === 'log2' && !isZero(params.a));
+  const anchorXIsH = !((fn === 'log2' || fn === 'ln') && !isZero(params.a));
   const anchorYIsK = !(
-    (fn === 'exp' && !isZero(params.a)) ||
+    (fn === 'exp' || fn === 'expE' || fn === 'cos') && !isZero(params.a) ||
     (fn === 'custom' &&
       customSpec !== null &&
       !isZero(getCustomAnchorOffsetY(customSpec, params)))
@@ -464,8 +465,25 @@ export const CartesianPlane = memo(function CartesianPlane({
       }
     : null;
 
-  const hasVerticalAsymptote = transformedSample.asymptotes.some((a) => a.axis === 'x');
+  const verticalAsymptotes = transformedSample.asymptotes.filter((a) => a.axis === 'x');
+  const hasVerticalAsymptote = verticalAsymptotes.length > 0;
+  const hasMultipleVerticalAsymptotes = verticalAsymptotes.length > 1;
   const hasHorizontalAsymptote = transformedSample.asymptotes.some((a) => a.axis === 'y');
+
+  const visibleVerticalAsymptotes = verticalAsymptotes
+    .map((asym) => ({ asym, px: transform.mathToPxX(asym.value) }))
+    .filter(({ px }) => px >= -4 && px <= transform.width + 4)
+    .sort((p, q) => p.px - q.px);
+
+  const placedXLabelPx: number[] = [];
+  const labelVisibilityByValue = new Map<number, boolean>();
+  for (const item of visibleVerticalAsymptotes) {
+    const canPlace = placedXLabelPx.every((prev) => Math.abs(prev - item.px) >= 62);
+    labelVisibilityByValue.set(item.asym.value, canPlace);
+    if (canPlace) {
+      placedXLabelPx.push(item.px);
+    }
+  }
 
   const activeWitness =
     hoveredWitnessIndex !== null ? witnessRows[hoveredWitnessIndex] ?? null : null;
@@ -515,7 +533,9 @@ export const CartesianPlane = memo(function CartesianPlane({
               }`}
               aria-hidden="true"
             />
-            <span className="caption-4 text-ink-muted font-mono">x = h</span>
+            <span className="caption-4 text-ink-muted font-mono">
+              {hasMultipleVerticalAsymptotes ? 'asínt. v.' : 'x = h'}
+            </span>
           </div>
         )}
         {hasHorizontalAsymptote && (
@@ -556,7 +576,7 @@ export const CartesianPlane = memo(function CartesianPlane({
           <span className="hidden sm:inline">Pasos</span>
         </Button>
 
-        {isSinFn && (
+        {isTrigFn && (
           <Button
             type="button"
             variant={piMode ? 'primary' : 'secondary'}
@@ -785,6 +805,7 @@ export const CartesianPlane = memo(function CartesianPlane({
               const px = transform.mathToPxX(asym.value);
               if (px < -4 || px > transform.width + 4) return null;
               const alignEnd = px > transform.width - 76;
+              const showLabel = labelVisibilityByValue.get(asym.value) ?? true;
               return (
                 <g key={`asym-x-${asym.value}`} data-testid="asymptote-x">
                   <line
@@ -797,20 +818,22 @@ export const CartesianPlane = memo(function CartesianPlane({
                     strokeDasharray="6 5"
                     strokeOpacity={0.85}
                   />
-                  <text
-                    x={alignEnd ? px - 8 : px + 8}
-                    y={Math.max(96, transform.height - 56)}
-                    textAnchor={alignEnd ? 'end' : 'start'}
-                    fill={strokeColor}
-                    stroke="var(--bg-canvas)"
-                    strokeWidth={3.5}
-                    paintOrder="stroke"
-                    fontFamily="var(--font-mono)"
-                    fontSize="11"
-                    fontWeight="600"
-                  >
-                    {asym.labelLatex}
-                  </text>
+                  {showLabel && (
+                    <text
+                      x={alignEnd ? px - 8 : px + 8}
+                      y={Math.max(96, transform.height - 56)}
+                      textAnchor={alignEnd ? 'end' : 'start'}
+                      fill={strokeColor}
+                      stroke="var(--bg-canvas)"
+                      strokeWidth={3.5}
+                      paintOrder="stroke"
+                      fontFamily="var(--font-mono)"
+                      fontSize="11"
+                      fontWeight="600"
+                    >
+                      {asym.labelLatex}
+                    </text>
+                  )}
                 </g>
               );
             })}

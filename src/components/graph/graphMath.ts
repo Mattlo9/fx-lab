@@ -172,9 +172,9 @@ export function anchorPositionToHK(
   let rawH = targetX;
   let rawK = targetY;
 
-  if (fn === 'exp' && !isZero(params.a)) {
+  if ((fn === 'exp' || fn === 'expE' || fn === 'cos') && !isZero(params.a)) {
     rawK = targetY - params.a;
-  } else if (fn === 'log2' && !isZero(params.a) && !isZero(params.b)) {
+  } else if ((fn === 'log2' || fn === 'ln') && !isZero(params.a) && !isZero(params.b)) {
     rawH = targetX - 1 / params.b;
   } else if (fn === 'custom' && customSpec) {
     rawK = targetY - getCustomAnchorOffsetY(customSpec, params);

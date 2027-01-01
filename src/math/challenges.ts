@@ -1,7 +1,15 @@
-import { DEFAULT_PARAMS, evaluateTransformed, getFunctionMeta } from './functions';
+import {
+  DEFAULT_PARAMS,
+  evaluateTransformed,
+  getFunctionMeta,
+  isTrigFn,
+  isUndefinedAtZeroB,
+} from './functions';
 import { cleanZero, formatNumber, formatPiPlain, isClose, isZero } from './numbers';
-import { getAsymptotes } from './sampling';
-import type { BaseFnId, TransformParams } from './types';
+import { getAsymptotes, getTanPoles } from './sampling';
+import type { BaseFnId, TransformParams, Viewport } from './types';
+
+const CHALLENGE_VERIFY_VIEWPORT: Viewport = { xMin: -9, xMax: 9, yMin: -12, yMax: 12 };
 
 export type ChallengeLevel = 1 | 2 | 3;
 
@@ -163,7 +171,7 @@ export function buildDynamicHints(
   target: TransformParams,
 ): { hint1: string; hint2: string } {
   const { a, b, h, k } = target;
-  const hLabel = fn === 'sin' ? formatPiPlain(h) : formatNumber(h);
+  const hLabel = isTrigFn(fn) ? formatPiPlain(h) : formatNumber(h);
   const kLabel = formatNumber(k);
   const aLabel = formatNumber(a);
   const bSuffix = !isClose(b, 1) ? ` y factor horizontal b = ${formatNumber(b)}` : '';
@@ -178,6 +186,12 @@ export function buildDynamicHints(
             : 'Localiza el vértice para deducir h y k, y luego compara la abertura vertical.',
         hint2: `Vértice en (${hLabel}, ${kLabel}) con a = ${aLabel}${bSuffix}.`,
       };
+    case 'cube':
+    case 'cbrt':
+      return {
+        hint1: 'Identifica el punto de inflexión (h, k) y si la rama derecha sube o baja (signo de a).',
+        hint2: `Inflexión en (${hLabel}, ${kLabel}) con a = ${aLabel}${bSuffix}.`,
+      };
     case 'sqrt':
       return {
         hint1:
@@ -187,6 +201,7 @@ export function buildDynamicHints(
         hint2: `Inicia en (${hLabel}, ${kLabel}) con a = ${aLabel}${bSuffix}.`,
       };
     case 'exp':
+    case 'expE':
       return {
         hint1: 'Observa primero la asíntota horizontal para deducir k y el lado de crecimiento.',
         hint2: `Asíntota en y = ${kLabel}, a = ${aLabel} y h = ${hLabel}${bSuffix}.`,
@@ -196,15 +211,32 @@ export function buildDynamicHints(
         hint1: 'Determina la línea media horizontal (k) y la amplitud desde el pico al centro (|a|).',
         hint2: `Línea media k = ${kLabel}, factor a = ${aLabel} y desfase h = ${hLabel}${bSuffix}.`,
       };
+    case 'cos':
+      return {
+        hint1: 'Ubica la línea media (k), la amplitud (|a|) y el máximo en x = h (si a > 0).',
+        hint2: `Línea media k = ${kLabel}, factor a = ${aLabel} y desfase h = ${hLabel}${bSuffix}.`,
+      };
+    case 'tan':
+      return {
+        hint1: 'Localiza un punto de inflexión (h, k) entre dos asíntotas verticales consecutivas.',
+        hint2: `Inflexión en (${hLabel}, ${kLabel}), factor a = ${aLabel}${bSuffix}.`,
+      };
     case 'inv':
+    case 'inv2':
       return {
         hint1: 'Ubica las dos asíntotas (vertical y horizontal) para encontrar el centro (h, k).',
         hint2: `Centro en (${hLabel}, ${kLabel}) con a = ${aLabel}${bSuffix}.`,
       };
     case 'log2':
+    case 'ln':
       return {
         hint1: 'Observa la asíntota vertical para deducir h y si la rama crece o decrece.',
         hint2: `Asíntota en x = ${hLabel}, con a = ${aLabel} y k = ${kLabel}${bSuffix}.`,
+      };
+    case 'poly':
+      return {
+        hint1: 'Ubica el vértice central de referencia (0, 0) transformado para hallar (h, k).',
+        hint2: `Referencia en (${hLabel}, ${kLabel}) con a = ${aLabel}${bSuffix}.`,
       };
     case 'custom':
       return {
@@ -235,10 +267,25 @@ export function generateProceduralChallenge(
 
   const fnPool: readonly BaseFnId[] =
     level === 1
-      ? ['quad', 'abs', 'sqrt', 'exp']
+      ? ['quad', 'cube', 'abs', 'sqrt', 'cbrt', 'exp', 'expE']
       : level === 2
-        ? ['quad', 'abs', 'sqrt', 'exp', 'sin']
-        : ['quad', 'abs', 'sqrt', 'exp', 'sin', 'inv', 'log2'];
+        ? ['quad', 'cube', 'abs', 'sqrt', 'cbrt', 'exp', 'expE', 'sin', 'cos']
+        : [
+            'quad',
+            'cube',
+            'abs',
+            'sqrt',
+            'cbrt',
+            'exp',
+            'expE',
+            'sin',
+            'cos',
+            'tan',
+            'inv',
+            'inv2',
+            'log2',
+            'ln',
+          ];
 
   const aPool: readonly number[] =
     level === 1 ? [1] : [-2.5, -2, -1.5, -1, -0.5, 0.5, 1.5, 2, 2.5];
@@ -247,7 +294,7 @@ export function generateProceduralChallenge(
     level === 3 && advancedMode ? [-2, -1, -0.5, 0.5, 2] : [1];
 
   const hkPool: readonly number[] = [-4, -3.5, -3, -2.5, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4];
-  const sinHPool: readonly number[] = [
+  const trigHPool: readonly number[] = [
     -Math.PI,
     (-3 * Math.PI) / 4,
     -Math.PI / 2,
@@ -266,7 +313,7 @@ export function generateProceduralChallenge(
     fn = pickRandom(fnPool, rng);
     const a = pickRandom(aPool, rng);
     const b = pickRandom(bPool, rng);
-    const h = cleanZero(fn === 'sin' ? pickRandom(sinHPool, rng) : pickRandom(hkPool, rng));
+    const h = cleanZero(isTrigFn(fn) ? pickRandom(trigHPool, rng) : pickRandom(hkPool, rng));
     const k = cleanZero(pickRandom(hkPool, rng));
 
     target = { a, b, h, k };
@@ -298,8 +345,8 @@ function asymptotesCompatible(
   targetParams: TransformParams,
   tolerance = 0.06,
 ): boolean {
-  const userAsym = getAsymptotes(userFn, userParams);
-  const targetAsym = getAsymptotes(targetFn, targetParams);
+  const userAsym = getAsymptotes(userFn, userParams, CHALLENGE_VERIFY_VIEWPORT);
+  const targetAsym = getAsymptotes(targetFn, targetParams, CHALLENGE_VERIFY_VIEWPORT);
   if (userAsym.length !== targetAsym.length) return false;
 
   for (const ta of targetAsym) {
@@ -331,9 +378,18 @@ export function verifyChallengeMatch(
   const asymOk = asymptotesCompatible(userFn, userParams, targetFn, targetParams);
 
   const sampleCount = 81;
-  const xMin = -9;
-  const xMax = 9;
+  const xMin = CHALLENGE_VERIFY_VIEWPORT.xMin;
+  const xMax = CHALLENGE_VERIFY_VIEWPORT.xMax;
   const step = (xMax - xMin) / (sampleCount - 1);
+
+  const targetTanPoles =
+    targetFn === 'tan' && !isZero(targetParams.b)
+      ? getTanPoles(targetParams, xMin - 1, xMax + 1)
+      : [];
+  const userTanPoles =
+    userFn === 'tan' && !isZero(userParams.b)
+      ? getTanPoles(userParams, xMin - 1, xMax + 1)
+      : [];
 
   let maxError = 0;
   let validSamples = 0;
@@ -342,11 +398,19 @@ export function verifyChallengeMatch(
   for (let i = 0; i < sampleCount; i++) {
     const x = xMin + i * step;
 
-    // Skip tiny guard band around vertical poles of inv / log2
+    // Skip tiny guard band around vertical poles of inv / inv2 / log2 / ln
     if (
-      (targetFn === 'inv' || targetFn === 'log2') &&
+      isUndefinedAtZeroB(targetFn) &&
       !isZero(targetParams.b) &&
       Math.abs(x - targetParams.h) < 0.18
+    ) {
+      continue;
+    }
+
+    // Skip tiny guard band around periodic poles of tan
+    if (
+      (targetTanPoles.length > 0 && targetTanPoles.some((p) => Math.abs(x - p) < 0.18)) ||
+      (userTanPoles.length > 0 && userTanPoles.some((p) => Math.abs(x - p) < 0.18))
     ) {
       continue;
     }
