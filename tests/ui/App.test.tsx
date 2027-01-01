@@ -9,7 +9,7 @@ function selectFunctionTab(name: string) {
   fireEvent.click(tab);
 }
 
-function setParamViaBadge(paramKey: 'a' | 'b' | 'h' | 'k', value: string) {
+function setParamViaBadge(paramKey: 'a' | 'b' | 'h' | 'k' | 'c', value: string) {
   fireEvent.click(screen.getByTestId(`param-badge-${paramKey}`));
   const input = screen.getByTestId(`param-input-${paramKey}`);
   fireEvent.change(input, { target: { value } });
@@ -228,5 +228,88 @@ describe('App V2 Classroom lab', () => {
 
     fireEvent.click(screen.getByTestId('btn-random-challenge'));
     expect(screen.getByTestId('challenge-status')).toHaveTextContent('Iguala la curva Meta');
+  });
+
+  it('toggles factored vs expanded form, shows algebraic bridge, and edits c bidirectionally', () => {
+    render(<App />);
+
+    expect(screen.queryByTestId('form-factored')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('form-expanded')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('toggle-advanced-mode'));
+    const factoredBtn = screen.getByTestId('form-factored');
+    const expandedBtn = screen.getByTestId('form-expanded');
+    expect(factoredBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(expandedBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('algebraic-bridge')).not.toBeInTheDocument();
+
+    setParamViaBadge('b', '2');
+    setParamViaBadge('h', '3');
+
+    // Algebraic bridge appears in factored mode too when b != 1 and h != 0
+    expect(screen.getByTestId('algebraic-bridge')).toBeInTheDocument();
+
+    // Switch to expanded mode: equation becomes (2x - 6)^2 and c badge shows -6.0
+    fireEvent.click(expandedBtn);
+    expect(expandedBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(factoredBtn).toHaveAttribute('aria-pressed', 'false');
+
+    const eqImg = within(screen.getByTestId('equation-card')).getAllByRole('img')[0];
+    expect(eqImg.getAttribute('aria-label')).toContain('2');
+    expect(eqImg.getAttribute('aria-label')).toContain('6');
+    expect(screen.getByTestId('param-badge-c')).toHaveTextContent('-6.0');
+    expect(screen.getByText('h = 3')).toBeInTheDocument();
+
+    const bridgeImg = within(screen.getByTestId('algebraic-bridge')).getByRole('img');
+    expect(bridgeImg.getAttribute('aria-label')).toContain('\\tfrac');
+
+    // Editing c updates h = -c/b bidirectionally
+    setParamViaBadge('c', '4');
+    expect(screen.getByText('h = -2')).toBeInTheDocument();
+    expect(screen.getByTestId('natural-language-summary')).toHaveTextContent(
+      'Comprimida horizontalmente por factor 2 y desplazada 2 unidades a la izquierda.',
+    );
+
+    // Setting b = 0 disables c input and shows explanatory note
+    setParamViaBadge('b', '0');
+    expect(screen.getByTestId('param-badge-c')).toBeDisabled();
+    expect(screen.getByText('requiere b ≠ 0')).toBeInTheDocument();
+    expect(screen.getByTestId('expanded-c-zero-note')).toHaveTextContent(
+      'h = −c/b no está definido cuando b = 0.',
+    );
+    expect(screen.queryByTestId('algebraic-bridge')).not.toBeInTheDocument();
+
+    // Disabling advanced mode resets form to factored and b to 1
+    fireEvent.click(screen.getByTestId('toggle-advanced-mode'));
+    expect(screen.queryByTestId('param-badge-c')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('form-expanded')).not.toBeInTheDocument();
+    expect(screen.getByTestId('param-badge-h')).toHaveTextContent('-2.0');
+  });
+
+  it('supports piMode in expanded form and hydrates form=expanded from URL', () => {
+    window.history.replaceState(null, '', '/?fn=sin&b=2&h=pi/2&form=expanded');
+    render(<App />);
+
+    expect(screen.getByRole('tab', { name: 'Seno' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('form-expanded')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('param-badge-c')).toHaveTextContent('-π');
+    expect(screen.getByText('h = π/2')).toBeInTheDocument();
+
+    const eqImg = within(screen.getByTestId('equation-card')).getAllByRole('img')[0];
+    expect(eqImg.getAttribute('aria-label')).toMatch(/\\sin\(.*2.*x - .*\\pi\}?\)/);
+
+    const bridgeImg = within(screen.getByTestId('algebraic-bridge')).getByRole('img');
+    expect(bridgeImg.getAttribute('aria-label')).toContain('\\pi');
+  });
+
+  it('resets expanded form to factored when entering Challenge level 1', () => {
+    window.history.replaceState(null, '', '/?fn=quad&b=2&h=3&form=expanded');
+    render(<App />);
+
+    expect(screen.getByTestId('form-expanded')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('mode-challenge'));
+    expect(screen.queryByTestId('form-expanded')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('param-badge-c')).not.toBeInTheDocument();
+    expect(screen.getByTestId('param-badge-h')).toBeInTheDocument();
   });
 });

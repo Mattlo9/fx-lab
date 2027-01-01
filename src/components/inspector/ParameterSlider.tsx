@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Slider } from '@/components/ui/slider';
 import { clamp, formatFixed, type ParamKey } from '@/math';
 
+export type SliderKey = ParamKey | 'c';
+
 export interface ParameterSliderProps {
-  paramKey: ParamKey;
+  paramKey: SliderKey;
   symbol: string;
   label: string;
   value: number;

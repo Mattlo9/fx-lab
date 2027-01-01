@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Palette } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { MathKatex } from '@/components/ui/MathKatex';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   PARAM_COLORS_DARK,
   PARAM_COLORS_LIGHT,
   describeTransformations,
+  formatAlgebraicBridgeLatex,
   formatEquationLatex,
   type BaseFnId,
+  type EquationForm,
   type ThemeMode,
   type TransformParams,
 } from '@/math';
@@ -18,6 +21,9 @@ export interface EquationCardProps {
   colorCoded: boolean;
   theme: ThemeMode;
   piMode: boolean;
+  equationForm?: EquationForm;
+  showFormToggle?: boolean;
+  onChangeEquationForm?: (form: EquationForm) => void;
   onToggleColorCoded: () => void;
 }
 
@@ -27,6 +33,9 @@ export function EquationCard({
   colorCoded,
   theme,
   piMode,
+  equationForm = 'factored',
+  showFormToggle = false,
+  onChangeEquationForm,
   onToggleColorCoded,
 }: EquationCardProps) {
   const [copied, setCopied] = useState(false);
@@ -37,7 +46,16 @@ export function EquationCard({
     colorCoded,
     colors,
     piMode,
+    form: equationForm,
   });
+  const bridgeLatex = showFormToggle
+    ? formatAlgebraicBridgeLatex(params, {
+        colorCoded,
+        colors,
+        piMode,
+        form: equationForm,
+      })
+    : null;
   const description = describeTransformations(fn, params, { piMode });
 
   useEffect(() => {
@@ -49,7 +67,11 @@ export function EquationCard({
   }, []);
 
   const handleCopy = async () => {
-    const plainLatex = formatEquationLatex(fn, params, { colorCoded: false, piMode });
+    const plainLatex = formatEquationLatex(fn, params, {
+      colorCoded: false,
+      piMode,
+      form: equationForm,
+    });
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(plainLatex);
@@ -72,8 +94,56 @@ export function EquationCard({
       data-testid="equation-card"
       className="rounded-xl border border-hairline bg-surface p-2.5 flex flex-col gap-1.5 shrink-0"
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="caption-3 text-ink-muted">Ecuación</span>
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className="caption-3 text-ink-muted">Ecuación</span>
+
+          {showFormToggle && onChangeEquationForm && (
+            <div
+              role="group"
+              aria-label="Forma algebraica"
+              className="inline-flex items-center rounded-md border border-hairline bg-elevated p-0.5"
+            >
+              <Tooltip delayDuration={180}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    data-testid="form-factored"
+                    aria-pressed={equationForm === 'factored'}
+                    onClick={() => onChangeEquationForm('factored')}
+                    className={`rounded-[5px] px-1.5 py-0.5 font-mono caption-5 leading-tight transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+                      equationForm === 'factored'
+                        ? 'bg-ink text-elevated font-semibold'
+                        : 'text-ink-muted hover:text-ink hover:bg-hover'
+                    }`}
+                  >
+                    b(x−h)
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Forma factorizada</TooltipContent>
+              </Tooltip>
+
+              <Tooltip delayDuration={180}>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    data-testid="form-expanded"
+                    aria-pressed={equationForm === 'expanded'}
+                    onClick={() => onChangeEquationForm('expanded')}
+                    className={`rounded-[5px] px-1.5 py-0.5 font-mono caption-5 leading-tight transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+                      equationForm === 'expanded'
+                        ? 'bg-ink text-elevated font-semibold'
+                        : 'text-ink-muted hover:text-ink hover:bg-hover'
+                    }`}
+                  >
+                    bx+c
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Forma expandida</TooltipContent>
+              </Tooltip>
+            </div>
+          )}
+        </div>
 
         <div className="flex items-center gap-1">
           <Button
@@ -120,6 +190,19 @@ export function EquationCard({
           className="text-xl sm:text-2xl text-ink"
         />
       </div>
+
+      {bridgeLatex && (
+        <div
+          data-testid="algebraic-bridge"
+          className="rounded-md border border-hairline/80 bg-elevated/70 px-2.5 py-1 flex items-center justify-center overflow-x-auto"
+        >
+          <MathKatex
+            latex={bridgeLatex}
+            ariaLabel={bridgeLatex}
+            className="text-xs sm:text-[13px] text-ink-muted"
+          />
+        </div>
+      )}
 
       <p
         data-testid="natural-language-summary"

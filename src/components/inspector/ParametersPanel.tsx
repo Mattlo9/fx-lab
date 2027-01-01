@@ -4,8 +4,13 @@ import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
+  PI_QUARTER,
+  computeExpandedC,
+  formatNumber,
   formatPiPlain,
+  isZero,
   parseNumericOrPi,
+  type EquationForm,
   type ParamKey,
   type TransformParams,
 } from '@/math';
@@ -18,9 +23,12 @@ export interface ParametersPanelProps {
   colorCoded: boolean;
   piMode: boolean;
   advancedMode: boolean;
+  equationForm?: EquationForm;
   lockA?: boolean;
   hideAdvanced?: boolean;
   onChangeParam: (key: ParamKey, value: number) => void;
+  onChangeExpandedC?: (c: number) => void;
+  onChangeEquationForm?: (form: EquationForm) => void;
   onToggleAdvancedMode: () => void;
   onReset: () => void;
 }
@@ -31,12 +39,20 @@ export function ParametersPanel({
   colorCoded,
   piMode,
   advancedMode,
+  equationForm = 'factored',
   lockA = false,
   hideAdvanced = false,
   onChangeParam,
+  onChangeExpandedC,
   onToggleAdvancedMode,
   onReset,
 }: ParametersPanelProps) {
+  const showExpandedC =
+    advancedMode && !hideAdvanced && equationForm === 'expanded' && Boolean(onChangeExpandedC);
+  const bIsZero = isZero(params.b);
+  const expandedC = computeExpandedC(params.b, params.h);
+  const hMax = piMode ? PI_H_BOUNDS.max : PARAM_BOUNDS.h.max;
+  const maxC = bIsZero ? 8 : Math.max(8, Math.abs(params.b) * hMax);
   return (
     <section aria-labelledby="heading-params" className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
@@ -97,22 +113,56 @@ export function ParametersPanel({
           />
         )}
 
-        <ParameterSlider
-          paramKey="h"
-          symbol="h"
-          label="Desplazamiento horizontal"
-          value={params.h}
-          defaultValue={0}
-          min={piMode ? PI_H_BOUNDS.min : PARAM_BOUNDS.h.min}
-          max={piMode ? PI_H_BOUNDS.max : PARAM_BOUNDS.h.max}
-          step={piMode ? PI_H_BOUNDS.step : PARAM_BOUNDS.h.step}
-          accentVar="var(--param-h)"
-          colorCoded={colorCoded}
-          formatDisplay={piMode ? formatPiPlain : undefined}
-          parseDraft={piMode ? parseNumericOrPi : undefined}
-          hintTag={piMode ? 'paso π/4' : undefined}
-          onChange={(next) => onChangeParam('h', next)}
-        />
+        {showExpandedC && onChangeExpandedC ? (
+          <>
+            <ParameterSlider
+              paramKey="c"
+              symbol="c"
+              label="Término lineal (−b·h)"
+              value={expandedC}
+              defaultValue={0}
+              min={-maxC}
+              max={maxC}
+              step={piMode ? PI_QUARTER : 0.5}
+              accentVar="var(--param-h)"
+              colorCoded={colorCoded}
+              disabled={bIsZero}
+              formatDisplay={piMode ? formatPiPlain : undefined}
+              parseDraft={piMode ? parseNumericOrPi : undefined}
+              hintTag={
+                bIsZero
+                  ? 'requiere b ≠ 0'
+                  : `h = ${piMode ? formatPiPlain(params.h) : formatNumber(params.h)}`
+              }
+              onChange={onChangeExpandedC}
+            />
+            {bIsZero && (
+              <p
+                data-testid="expanded-c-zero-note"
+                className="caption-5 text-ink-muted -mt-1 px-1"
+              >
+                h = −c/b no está definido cuando b = 0.
+              </p>
+            )}
+          </>
+        ) : (
+          <ParameterSlider
+            paramKey="h"
+            symbol="h"
+            label="Desplazamiento horizontal"
+            value={params.h}
+            defaultValue={0}
+            min={piMode ? PI_H_BOUNDS.min : PARAM_BOUNDS.h.min}
+            max={piMode ? PI_H_BOUNDS.max : PARAM_BOUNDS.h.max}
+            step={piMode ? PI_H_BOUNDS.step : PARAM_BOUNDS.h.step}
+            accentVar="var(--param-h)"
+            colorCoded={colorCoded}
+            formatDisplay={piMode ? formatPiPlain : undefined}
+            parseDraft={piMode ? parseNumericOrPi : undefined}
+            hintTag={piMode ? 'paso π/4' : undefined}
+            onChange={(next) => onChangeParam('h', next)}
+          />
+        )}
 
         <ParameterSlider
           paramKey="k"

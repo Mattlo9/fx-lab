@@ -10,6 +10,7 @@ import {
   PI_QUARTER,
   clamp,
   cleanZero,
+  computeHFromExpandedC,
   generateProceduralChallenge,
   getChallengeSignature,
   getCuratedChallengesByLevel,
@@ -20,6 +21,7 @@ import {
   type ChallengeLevel,
   type ChallengeProgress,
   type ChallengeSpec,
+  type EquationForm,
   type MatchVerificationResult,
   type ParamKey,
   type Point2D,
@@ -99,6 +101,7 @@ export interface LabStateController {
   isPiMode: boolean;
   showSteps: boolean;
   advancedMode: boolean;
+  equationForm: EquationForm;
   hoveredWitnessIndex: number | null;
   theme: ThemeMode;
   viewport: Viewport;
@@ -115,6 +118,7 @@ export interface LabStateController {
   setMode: (mode: LabMode) => void;
   setFn: (fn: BaseFnId) => void;
   setParam: (key: ParamKey, value: number) => void;
+  setExpandedC: (c: number) => void;
   setParamsPartial: (patch: Partial<TransformParams>) => void;
   setHoveredWitnessIndex: (index: number | null) => void;
   setChallengeLevel: (level: ChallengeLevel) => void;
@@ -130,6 +134,8 @@ export interface LabStateController {
   togglePiAxis: () => void;
   toggleSteps: () => void;
   toggleAdvancedMode: () => void;
+  setEquationForm: (form: EquationForm) => void;
+  toggleEquationForm: () => void;
   toggleTheme: () => void;
   getShareUrl: () => string;
 }
@@ -146,6 +152,9 @@ export function useLabState(): LabStateController {
   const [piAxisEnabled, setPiAxisEnabled] = useState<boolean>(initialUrl.piAxisEnabled ?? true);
   const [showSteps, setShowSteps] = useState<boolean>(initialUrl.showSteps ?? false);
   const [advancedMode, setAdvancedMode] = useState<boolean>(initialUrl.advancedMode ?? false);
+  const [equationForm, setEquationFormState] = useState<EquationForm>(
+    initialUrl.mode === 'challenge' ? 'factored' : (initialUrl.equationForm ?? 'factored'),
+  );
   const [hoveredWitnessIndex, setHoveredWitnessIndex] = useState<number | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [viewport, setViewport] = useState<Viewport>(DEFAULT_VIEWPORT);
@@ -175,7 +184,17 @@ export function useLabState(): LabStateController {
   useEffect(() => {
     if (typeof window === 'undefined' || !window.history?.replaceState) return;
     const query = serializeLabUrlParams(
-      { fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode },
+      {
+        fn,
+        params,
+        showGhost,
+        colorCoded,
+        piAxisEnabled,
+        showSteps,
+        advancedMode,
+        equationForm,
+        mode,
+      },
       { alwaysIncludeCore: false },
     );
     const nextUrl = `${window.location.pathname}${query}${window.location.hash}`;
@@ -183,7 +202,7 @@ export function useLabState(): LabStateController {
     if (nextUrl !== currentUrl) {
       window.history.replaceState(null, '', nextUrl);
     }
-  }, [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode]);
+  }, [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, equationForm, mode]);
 
   const challengeResult = useMemo<MatchVerificationResult>(() => {
     if (mode !== 'challenge') return NO_MATCH;
@@ -220,6 +239,7 @@ export function useLabState(): LabStateController {
     setViewportRevision((r) => r + 1);
     if (spec.level < 3) {
       setAdvancedMode(false);
+      setEquationFormState('factored');
     }
   }, []);
 
@@ -299,6 +319,20 @@ export function useLabState(): LabStateController {
       setParams((prev) => (prev[key] === nextValue ? prev : { ...prev, [key]: nextValue }));
     },
     [mode, challengeLevel],
+  );
+
+  const setExpandedC = useCallback(
+    (c: number) => {
+      if (!Number.isFinite(c)) return;
+      setParams((prev) => {
+        const nextH = computeHFromExpandedC(prev.b, c);
+        if (nextH === null) return prev;
+        const bounds = fn === 'sin' && piAxisEnabled ? PI_H_BOUNDS : PARAM_BOUNDS.h;
+        const clampedH = cleanZero(clamp(nextH, bounds.min, bounds.max));
+        return clampedH === prev.h ? prev : { ...prev, h: clampedH };
+      });
+    },
+    [fn, piAxisEnabled],
   );
 
   const setParamsPartial = useCallback(
@@ -394,9 +428,18 @@ export function useLabState(): LabStateController {
       const next = !prev;
       if (!next) {
         setParams((current) => (current.b === 1 ? current : { ...current, b: 1 }));
+        setEquationFormState('factored');
       }
       return next;
     });
+  }, []);
+
+  const setEquationForm = useCallback((form: EquationForm) => {
+    setEquationFormState(form);
+  }, []);
+
+  const toggleEquationForm = useCallback(() => {
+    setEquationFormState((prev) => (prev === 'factored' ? 'expanded' : 'factored'));
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -413,9 +456,10 @@ export function useLabState(): LabStateController {
         piAxisEnabled,
         showSteps,
         advancedMode,
+        equationForm,
         mode,
       }),
-    [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, mode],
+    [fn, params, showGhost, colorCoded, piAxisEnabled, showSteps, advancedMode, equationForm, mode],
   );
 
   // Keyboard shortcut: press R (outside inputs) to reset parameters and center plane
@@ -450,6 +494,7 @@ export function useLabState(): LabStateController {
     isPiMode: fn === 'sin' && piAxisEnabled,
     showSteps,
     advancedMode,
+    equationForm,
     hoveredWitnessIndex,
     theme,
     viewport,
@@ -464,6 +509,7 @@ export function useLabState(): LabStateController {
     setMode,
     setFn,
     setParam,
+    setExpandedC,
     setParamsPartial,
     setHoveredWitnessIndex,
     setChallengeLevel,
@@ -479,6 +525,8 @@ export function useLabState(): LabStateController {
     togglePiAxis,
     toggleSteps,
     toggleAdvancedMode,
+    setEquationForm,
+    toggleEquationForm,
     toggleTheme,
     getShareUrl,
   };

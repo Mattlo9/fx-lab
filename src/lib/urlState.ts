@@ -6,6 +6,7 @@ import {
   isClose,
   parseNumericOrPi,
   type BaseFnId,
+  type EquationForm,
   type TransformParams,
 } from '@/math';
 
@@ -17,6 +18,7 @@ export interface UrlLabSnapshot {
   piAxisEnabled: boolean;
   showSteps: boolean;
   advancedMode: boolean;
+  equationForm?: EquationForm;
   mode?: 'explore' | 'challenge';
 }
 
@@ -87,8 +89,16 @@ export function parseLabUrlParams(search: string): Partial<UrlLabSnapshot> {
     result.mode = modeRaw;
   }
 
+  const formRaw = urlParams.get('form')?.trim().toLowerCase();
+  if (formRaw === 'factored' || formRaw === 'expanded') {
+    result.equationForm = formRaw;
+  }
+
   // Infer advancedMode automatically if URL specifies a non-identity b parameter
+  // or form=expanded without an explicit adv flag
   if (b !== undefined && !isClose(b, 1)) {
+    result.advancedMode = true;
+  } else if (result.equationForm === 'expanded' && adv === undefined) {
     result.advancedMode = true;
   }
 
@@ -108,6 +118,7 @@ export function serializeLabUrlParams(
     piAxisEnabled,
     showSteps,
     advancedMode,
+    equationForm = 'factored',
     mode = 'explore',
   } = snapshot;
 
@@ -122,6 +133,7 @@ export function serializeLabUrlParams(
     piAxisEnabled &&
     !showSteps &&
     !advancedMode &&
+    equationForm === 'factored' &&
     mode === 'explore';
 
   if (!alwaysIncludeCore && isAllDefault) {
@@ -151,6 +163,9 @@ export function serializeLabUrlParams(
   }
   if (!colorCoded) {
     q.set('colors', '0');
+  }
+  if (equationForm === 'expanded') {
+    q.set('form', 'expanded');
   }
   if (mode === 'challenge') {
     q.set('mode', 'challenge');
