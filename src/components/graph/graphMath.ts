@@ -1,10 +1,12 @@
 import {
   cleanZero,
   formatNumber,
+  getCustomAnchorOffsetY,
   isZero,
   snapToPiQuarter,
   snapToStep,
   type BaseFnId,
+  type ParsedCustomFunction,
   type Point2D,
   type TransformParams,
   type Viewport,
@@ -165,6 +167,7 @@ export function anchorPositionToHK(
   minK = -8,
   maxK = 8,
   snapXToPi = false,
+  customSpec?: ParsedCustomFunction | null,
 ): { h: number; k: number } {
   let rawH = targetX;
   let rawK = targetY;
@@ -173,6 +176,8 @@ export function anchorPositionToHK(
     rawK = targetY - params.a;
   } else if ((fn === 'log2' || fn === 'ln') && !isZero(params.a) && !isZero(params.b)) {
     rawH = targetX - 1 / params.b;
+  } else if (fn === 'custom' && customSpec) {
+    rawK = targetY - getCustomAnchorOffsetY(customSpec, params);
   }
 
   return {

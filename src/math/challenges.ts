@@ -238,6 +238,11 @@ export function buildDynamicHints(
         hint1: 'Ubica el vértice central de referencia (0, 0) transformado para hallar (h, k).',
         hint2: `Referencia en (${hLabel}, ${kLabel}) con a = ${aLabel}${bSuffix}.`,
       };
+    case 'custom':
+      return {
+        hint1: 'Compara el punto ancla y la forma de la curva base para ajustar h, k y a.',
+        hint2: `Usa a = ${aLabel}, h = ${hLabel} y k = ${kLabel}${bSuffix}.`,
+      };
   }
 }
 

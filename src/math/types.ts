@@ -13,9 +13,10 @@ export type BaseFnId =
   | 'cos'
   | 'tan'
   | 'inv2'
-  | 'poly';
+  | 'poly'
+  | 'custom';
 
-export type FunctionCategory = 'algebraic' | 'transcendental' | 'graphical';
+export type FunctionCategory = 'algebraic' | 'transcendental' | 'graphical' | 'custom';
 
 export type FeatureTier = 'mvp' | 'v15';
 

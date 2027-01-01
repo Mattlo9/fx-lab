@@ -7,12 +7,15 @@ import {
   PI_QUARTER,
   buildConstructionLayers,
   cleanZero,
+  evaluateCustomTransformed,
   evaluateTransformed,
   formatNumber,
   formatPiPlain,
+  getCustomAnchorOffsetY,
   isZero,
   sampleFunction,
   type BaseFnId,
+  type ParsedCustomFunction,
   type Point2D,
   type TransformParams,
   type Viewport,
@@ -36,6 +39,7 @@ export interface TargetChallengeOverlay {
 
 export interface CartesianPlaneProps {
   fn: BaseFnId;
+  customSpec?: ParsedCustomFunction | null;
   params: TransformParams;
   showGhost: boolean;
   colorCoded: boolean;
@@ -64,6 +68,7 @@ interface HoverInfo {
 
 export const CartesianPlane = memo(function CartesianPlane({
   fn,
+  customSpec = null,
   params,
   showGhost,
   colorCoded,
@@ -209,12 +214,12 @@ export const CartesianPlane = memo(function CartesianPlane({
 
   const ghostSample = useMemo(() => {
     if (!showGhost) return null;
-    return sampleFunction(fn, DEFAULT_PARAMS, transform.visibleViewport, 360, piMode);
-  }, [fn, showGhost, transform.visibleViewport, piMode]);
+    return sampleFunction(fn, DEFAULT_PARAMS, transform.visibleViewport, 360, piMode, customSpec);
+  }, [fn, showGhost, transform.visibleViewport, piMode, customSpec]);
 
   const transformedSample = useMemo(
-    () => sampleFunction(fn, params, transform.visibleViewport, 400, piMode),
-    [fn, params, transform.visibleViewport, piMode],
+    () => sampleFunction(fn, params, transform.visibleViewport, 400, piMode, customSpec),
+    [fn, params, transform.visibleViewport, piMode, customSpec],
   );
 
   const targetSample = useMemo(() => {
@@ -235,8 +240,8 @@ export const CartesianPlane = memo(function CartesianPlane({
 
   const constructionLayers = useMemo(() => {
     if (!showSteps) return null;
-    return buildConstructionLayers(fn, params, transform.visibleViewport, 300);
-  }, [showSteps, fn, params, transform.visibleViewport]);
+    return buildConstructionLayers(fn, params, transform.visibleViewport, 300, customSpec);
+  }, [showSteps, fn, params, transform.visibleViewport, customSpec]);
 
   const ghostPath = useMemo(
     () => (ghostSample ? segmentsToSvgPath(ghostSample.segments, transform) : ''),
@@ -287,10 +292,22 @@ export const CartesianPlane = memo(function CartesianPlane({
       const snapPi = piMode && !event.shiftKey;
       const minH = snapPi ? -2 * Math.PI : -8;
       const maxH = snapPi ? 2 * Math.PI : 8;
-      const next = anchorPositionToHK(fn, params, pt.x, pt.y, step, minH, maxH, -8, 8, snapPi);
+      const next = anchorPositionToHK(
+        fn,
+        params,
+        pt.x,
+        pt.y,
+        step,
+        minH,
+        maxH,
+        -8,
+        8,
+        snapPi,
+        customSpec,
+      );
       onDragAnchor(next.h, next.k);
     },
-    [isDraggingAnchor, getPointerMathPoint, fn, params, piMode, onDragAnchor],
+    [isDraggingAnchor, getPointerMathPoint, fn, params, piMode, onDragAnchor, customSpec],
   );
 
   const handleAnchorPointerUp = useCallback(
@@ -334,10 +351,11 @@ export const CartesianPlane = memo(function CartesianPlane({
         -8,
         8,
         snapPi,
+        customSpec,
       );
       onDragAnchor(next.h, next.k);
     },
-    [anchor, fn, params, piMode, onDragAnchor],
+    [anchor, fn, params, piMode, onDragAnchor, customSpec],
   );
 
   const handleSvgPointerDown = useCallback(
@@ -368,7 +386,12 @@ export const CartesianPlane = memo(function CartesianPlane({
       const cursor = getPointerMathPoint(event.clientX, event.clientY);
       if (!cursor) return;
 
-      const yVal = evaluateTransformed(fn, params, cursor.x);
+      const yVal =
+        fn === 'custom'
+          ? customSpec
+            ? evaluateCustomTransformed(customSpec, params, cursor.x)
+            : null
+          : evaluateTransformed(fn, params, cursor.x);
       let curvePoint: Point2D | null = null;
       if (yVal !== null && Number.isFinite(yVal)) {
         const vis = currentTransform.visibleViewport;
@@ -378,7 +401,7 @@ export const CartesianPlane = memo(function CartesianPlane({
       }
       setHoverInfo({ cursor, curvePoint });
     },
-    [isPanning, isDraggingAnchor, onPan, getPointerMathPoint, fn, params],
+    [isPanning, isDraggingAnchor, onPan, getPointerMathPoint, fn, params, customSpec],
   );
 
   const handleSvgPointerUp = useCallback(
@@ -418,7 +441,12 @@ export const CartesianPlane = memo(function CartesianPlane({
   const anchorYText = anchor ? formatNumber(anchor.y) : '';
   const anchorCoordText = anchor ? `(${anchorXText}, ${anchorYText})` : '';
   const anchorXIsH = !((fn === 'log2' || fn === 'ln') && !isZero(params.a));
-  const anchorYIsK = !((fn === 'exp' || fn === 'expE' || fn === 'cos') && !isZero(params.a));
+  const anchorYIsK = !(
+    (fn === 'exp' || fn === 'expE' || fn === 'cos') && !isZero(params.a) ||
+    (fn === 'custom' &&
+      customSpec !== null &&
+      !isZero(getCustomAnchorOffsetY(customSpec, params)))
+  );
   const anchorColorX = colorCoded && anchorXIsH ? 'var(--param-h)' : 'var(--ink-primary)';
   const anchorColorY = colorCoded && anchorYIsK ? 'var(--param-k)' : 'var(--ink-primary)';
 
@@ -447,13 +475,19 @@ export const CartesianPlane = memo(function CartesianPlane({
     .filter(({ px }) => px >= -4 && px <= transform.width + 4)
     .sort((p, q) => p.px - q.px);
 
-  const placedXLabelPx: number[] = [];
+  const placedLabelBoxes: Array<{ left: number; right: number }> = [];
   const labelVisibilityByValue = new Map<number, boolean>();
   for (const item of visibleVerticalAsymptotes) {
-    const canPlace = placedXLabelPx.every((prev) => Math.abs(prev - item.px) >= 62);
+    const alignEnd = item.px > transform.width - 76;
+    const estWidth = item.asym.labelLatex.length * 6.8 + 8;
+    const left = alignEnd ? item.px - 8 - estWidth : item.px + 8;
+    const right = alignEnd ? item.px - 8 : item.px + 8 + estWidth;
+    const canPlace = placedLabelBoxes.every(
+      (box) => right + 4 <= box.left || left - 4 >= box.right,
+    );
     labelVisibilityByValue.set(item.asym.value, canPlace);
     if (canPlace) {
-      placedXLabelPx.push(item.px);
+      placedLabelBoxes.push({ left, right });
     }
   }
 
@@ -506,7 +540,7 @@ export const CartesianPlane = memo(function CartesianPlane({
               aria-hidden="true"
             />
             <span className="caption-4 text-ink-muted font-mono">
-              {hasMultipleVerticalAsymptotes ? 'asínt. v.' : 'x = h'}
+              {hasMultipleVerticalAsymptotes || fn === 'custom' ? 'asínt. v.' : 'x = h'}
             </span>
           </div>
         )}

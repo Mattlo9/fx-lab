@@ -4,13 +4,16 @@ import {
   PARAM_COLORS_DARK,
   PARAM_COLORS_LIGHT,
   computeDomainRange,
+  estimateCustomDomainRange,
   type BaseFnId,
+  type ParsedCustomFunction,
   type ThemeMode,
   type TransformParams,
 } from '@/math';
 
 export interface DomainRangeCardProps {
   fn: BaseFnId;
+  customSpec?: ParsedCustomFunction | null;
   params: TransformParams;
   colorCoded: boolean;
   theme: ThemeMode;
@@ -19,13 +22,19 @@ export interface DomainRangeCardProps {
 
 export function DomainRangeCard({
   fn,
+  customSpec = null,
   params,
   colorCoded,
   theme,
   piMode,
 }: DomainRangeCardProps) {
   const colors = theme === 'dark' ? PARAM_COLORS_DARK : PARAM_COLORS_LIGHT;
-  const domRan = computeDomainRange(fn, params, { colorCoded, colors, piMode });
+  const domRan =
+    fn === 'custom'
+      ? customSpec
+        ? estimateCustomDomainRange(customSpec, params)
+        : { domainLatex: '\\emptyset', rangeLatex: '\\emptyset', isEmpty: true, isConstant: false }
+      : computeDomainRange(fn, params, { colorCoded, colors, piMode });
 
   return (
     <article
@@ -45,7 +54,7 @@ export function DomainRangeCard({
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-0.5 min-w-0">
           <span className="caption-4 text-ink-muted">Dominio</span>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto overflow-y-hidden py-0.5">
             <MathKatex
               latex={domRan.domainLatex}
               ariaLabel={`Dominio: ${domRan.domainLatex}`}
@@ -55,7 +64,7 @@ export function DomainRangeCard({
         </div>
         <div className="flex flex-col gap-0.5 min-w-0">
           <span className="caption-4 text-ink-muted">Rango</span>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto overflow-y-hidden py-0.5">
             <MathKatex
               latex={domRan.rangeLatex}
               ariaLabel={`Rango: ${domRan.rangeLatex}`}

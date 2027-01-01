@@ -9,27 +9,51 @@ import {
   getFunctionMeta,
   type BaseFnId,
   type BaseFunctionMeta,
+  type CustomParseResult,
   type FunctionCategory,
 } from '@/math';
+import { CustomFunctionEditor } from './CustomFunctionEditor';
 
 export interface FunctionSelectorProps {
   value: BaseFnId;
   onChange: (fn: BaseFnId) => void;
   functions?: readonly BaseFunctionMeta[];
+  hideCustom?: boolean;
+  customExpr?: string;
+  parsedCustom?: CustomParseResult;
+  onChangeCustomExpr?: (expr: string) => void;
 }
+
+const CUSTOM_CATEGORY_TAB: { id: FunctionCategory; label: string } = {
+  id: 'custom',
+  label: 'Personalizada',
+};
 
 export function FunctionSelector({
   value,
   onChange,
   functions = BASE_FUNCTIONS,
+  hideCustom = false,
+  customExpr,
+  parsedCustom,
+  onChangeCustomExpr,
 }: FunctionSelectorProps) {
   const activeMeta = useMemo(() => getFunctionMeta(value), [value]);
-  const [activeCategory, setActiveCategory] = useState<FunctionCategory>(activeMeta.category);
+  const [activeCategory, setActiveCategory] = useState<FunctionCategory>(() =>
+    hideCustom && activeMeta.category === 'custom' ? 'algebraic' : activeMeta.category,
+  );
 
   // Sync visible category automatically whenever value changes externally (URL, Challenge, etc.)
   useEffect(() => {
-    setActiveCategory(activeMeta.category);
-  }, [value, activeMeta.category]);
+    setActiveCategory(
+      hideCustom && activeMeta.category === 'custom' ? 'algebraic' : activeMeta.category,
+    );
+  }, [value, activeMeta.category, hideCustom]);
+
+  const categories = useMemo(
+    () => (hideCustom ? FUNCTION_CATEGORIES : [...FUNCTION_CATEGORIES, CUSTOM_CATEGORY_TAB]),
+    [hideCustom],
+  );
 
   const categoryFunctions = useMemo(
     () => functions.filter((item) => item.category === activeCategory),
@@ -49,6 +73,12 @@ export function FunctionSelector({
 
   const handleSelectCategory = (category: FunctionCategory) => {
     setActiveCategory(category);
+    if (category === 'custom') {
+      if (value !== 'custom') {
+        onChange('custom');
+      }
+      return;
+    }
     const items = functions.filter((item) => item.category === category);
     if (items.length === 1 && items[0].id !== value) {
       onChange(items[0].id);
@@ -70,18 +100,22 @@ export function FunctionSelector({
       <div
         role="group"
         aria-label="Categoría de función"
-        className="grid grid-cols-3 gap-0.5 rounded-lg border border-hairline bg-elevated p-0.5"
+        className={`grid gap-0.5 rounded-lg border border-hairline bg-elevated p-0.5 ${
+          hideCustom ? 'grid-cols-3' : 'grid-cols-4'
+        }`}
       >
-        {FUNCTION_CATEGORIES.map((category) => {
+        {categories.map((category) => {
           const isSelected = activeCategory === category.id;
           return (
             <button
               key={category.id}
               type="button"
-              data-testid={`fn-category-${category.id}`}
+              data-testid={
+                category.id === 'custom' ? 'fn-category-custom' : `fn-category-${category.id}`
+              }
               aria-pressed={isSelected}
               onClick={() => handleSelectCategory(category.id)}
-              className={`rounded-md px-1.5 py-1 caption-4 whitespace-nowrap transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+              className={`rounded-md px-1 py-1 text-[11px] sm:caption-4 whitespace-nowrap transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink truncate ${
                 isSelected
                   ? 'bg-ink text-canvas font-semibold'
                   : 'text-ink-muted hover:text-ink hover:bg-hover'
@@ -94,7 +128,17 @@ export function FunctionSelector({
       </div>
 
       {/* Category Content */}
-      {activeCategory === 'graphical' ? (
+      {activeCategory === 'custom' && !hideCustom ? (
+        customExpr !== undefined &&
+        parsedCustom &&
+        onChangeCustomExpr && (
+          <CustomFunctionEditor
+            expr={customExpr}
+            parsed={parsedCustom}
+            onChangeExpr={onChangeCustomExpr}
+          />
+        )
+      ) : activeCategory === 'graphical' ? (
         <div
           data-testid="poly-reference-card"
           className="rounded-lg border border-hairline bg-elevated px-2.5 py-2 flex flex-col gap-1"

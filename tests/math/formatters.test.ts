@@ -7,6 +7,7 @@ import {
   formatAlgebraicBridgeLatex,
   formatEquationLatex,
   formatEquationPlainUnicode,
+  parseCustomFunction,
 } from '@/math';
 
 describe('formatEquationLatex', () => {
@@ -353,5 +354,43 @@ describe('expanded vs factored form helpers', () => {
     expect(
       formatEquationPlainUnicode('tan', { a: 1, b: 2, h: -Math.PI / 4, k: 0 }, { form: 'expanded', piMode: true }),
     ).toBe('g(x) = tan(2x + π/2)');
+  });
+
+  it('supports custom functions in factored and expanded forms for LaTeX and Unicode export', () => {
+    const parsed = parseCustomFunction('sqrt(9 - x^2)');
+    if (!parsed.ok) throw new Error(parsed.error);
+    const spec = parsed.spec;
+
+    expect(formatEquationLatex('custom', DEFAULT_PARAMS, { customSpec: spec })).toBe(
+      'g(x) = \\sqrt{9 - x^2}',
+    );
+    expect(formatEquationPlainUnicode('custom', DEFAULT_PARAMS, { customSpec: spec })).toBe(
+      'g(x) = √(9 − x²)',
+    );
+
+    const params = { a: 2, b: 2, h: 3, k: -1 };
+    expect(
+      formatEquationLatex('custom', params, { customSpec: spec, form: 'factored' }),
+    ).toBe('g(x) = 2f(2(x - 3)) - 1');
+    expect(
+      formatEquationLatex('custom', params, { customSpec: spec, form: 'expanded' }),
+    ).toBe('g(x) = 2f(2x - 6) - 1');
+
+    expect(
+      formatEquationPlainUnicode('custom', params, { customSpec: spec, form: 'factored' }),
+    ).toBe('g(x) = 2f(2(x − 3)) − 1');
+    expect(
+      formatEquationPlainUnicode('custom', params, { customSpec: spec, form: 'expanded' }),
+    ).toBe('g(x) = 2f(2x − 6) − 1');
+    expect(
+      formatEquationPlainUnicode('custom', params, { customSpec: spec, form: 'expanded' }),
+    ).not.toContain('\\');
+
+    expect(formatEquationPlainUnicode('custom', DEFAULT_PARAMS, { customSpec: null })).toBe(
+      'g(x) = Expresión inválida',
+    );
+    expect(
+      formatEquationPlainUnicode('custom', { a: 2, b: 0, h: 0, k: 1 }, { customSpec: spec }),
+    ).toBe('g(x) = 7');
   });
 });

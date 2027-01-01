@@ -1,9 +1,11 @@
+import { evaluateCustomAst, type ParsedCustomFunction } from './customParser';
 import { hasUnitValueAtZero, isTrigFn, isUndefinedAtZeroB } from './functions';
 import { cleanZero, formatNumber, formatPiPlain, isClose, isZero } from './numbers';
 import type { BaseFnId, TransformParams } from './types';
 
 export interface DescribeOptions {
   piMode?: boolean;
+  customSpec?: ParsedCustomFunction | null;
 }
 
 function formatShiftAmount(magnitude: number, usePi: boolean): string {
@@ -26,12 +28,25 @@ export function describeTransformations(
   params: TransformParams,
   options: DescribeOptions = {},
 ): string {
-  const { piMode = false } = options;
+  const { piMode = false, customSpec = null } = options;
   const { a, b, h, k } = params;
   const trig = isTrigFn(fn);
 
+  if (fn === 'custom' && !customSpec) {
+    return 'Corrige la expresión personalizada para graficar.';
+  }
+
   if (isZero(b) && isUndefinedAtZeroB(fn)) {
     return 'Función no definida para b = 0.';
+  }
+
+  if (fn === 'custom' && customSpec && isZero(b)) {
+    const f0 = evaluateCustomAst(customSpec, 0);
+    if (f0 === null) {
+      return 'Función no definida en x = 0 al anular b.';
+    }
+    const constVal = isZero(a) ? cleanZero(k) : cleanZero(a * f0 + k);
+    return `Función constante en y = ${formatNumber(constVal)} al anular b.`;
   }
 
   if (isZero(a)) {

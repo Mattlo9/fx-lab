@@ -1,3 +1,5 @@
+import { sampleCustomFunction } from './customAnalysis';
+import type { ParsedCustomFunction } from './customParser';
 import {
   POLY_VERTICES,
   evaluateTransformed,
@@ -180,7 +182,14 @@ export function sampleFunction(
   viewport: Viewport,
   sampleCount = 360,
   piMode = false,
+  customSpec?: ParsedCustomFunction | null,
 ): SampledCurve {
+  if (fn === 'custom') {
+    if (!customSpec) {
+      return { segments: [], asymptotes: [], openPoints: [], closedPoints: [], anchor: null };
+    }
+    return sampleCustomFunction(customSpec, params, viewport, sampleCount);
+  }
   const spanX = viewport.xMax - viewport.xMin;
   const spanY = viewport.yMax - viewport.yMin;
   const marginX = 0.25 * spanX;

@@ -187,7 +187,18 @@ export const BASE_FUNCTIONS: readonly BaseFunctionMeta[] = [
 ] as const;
 
 export const MVP_FN_IDS: readonly BaseFnId[] = ['quad', 'abs', 'sqrt', 'exp', 'sin'];
-export const ALL_FN_IDS: readonly BaseFnId[] = BASE_FUNCTIONS.map((item) => item.id);
+export const BUILT_IN_FN_IDS: readonly BaseFnId[] = BASE_FUNCTIONS.map((item) => item.id);
+export const ALL_FN_IDS: readonly BaseFnId[] = BUILT_IN_FN_IDS;
+
+const CUSTOM_FUNCTION_META: BaseFunctionMeta = {
+  id: 'custom',
+  labelLatex: 'f(x)',
+  nameEs: 'Personalizada',
+  anchorLabel: 'Punto ancla',
+  tier: 'v15',
+  plainSymbol: 'f(x)',
+  category: 'custom',
+};
 
 export function isTrigFn(fn: BaseFnId): boolean {
   return fn === 'sin' || fn === 'cos' || fn === 'tan';
@@ -202,6 +213,7 @@ export function hasUnitValueAtZero(fn: BaseFnId): boolean {
 }
 
 export function getFunctionMeta(fn: BaseFnId): BaseFunctionMeta {
+  if (fn === 'custom') return CUSTOM_FUNCTION_META;
   const found = BASE_FUNCTIONS.find((item) => item.id === fn);
   if (!found) {
     throw new Error(`Función base desconocida: ${fn}`);
@@ -283,6 +295,8 @@ export function evaluateBase(fn: BaseFnId, u: number): number | null {
       const polyVal = evaluatePoly(u);
       return polyVal === null ? null : cleanZero(polyVal);
     }
+    case 'custom':
+      return null;
   }
 
   return Number.isFinite(result) ? cleanZero(result) : null;
@@ -403,6 +417,14 @@ export function getAnchorPoint(fn: BaseFnId, params: TransformParams): AnchorPoi
         kind: 'solid',
         draggable: true,
       };
+    case 'custom':
+      return {
+        x: cleanZero(h),
+        y: cleanZero(k),
+        label: 'Centro',
+        kind: 'center',
+        draggable: true,
+      };
   }
 }
 
@@ -485,6 +507,7 @@ const WITNESS_BASE_POINTS: Record<BaseFnId, readonly WitnessBasePoint[]> = {
     { x: Math.exp(1), y: 1, xLabel: 'e' },
   ],
   poly: POLY_VERTICES,
+  custom: [],
 };
 
 export function getWitnessPoints(

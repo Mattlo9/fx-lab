@@ -1,3 +1,5 @@
+import { getCustomAnchorPoint } from './customAnalysis';
+import type { ParsedCustomFunction } from './customParser';
 import { formatEquationLatex } from './formatters';
 import { DEFAULT_PARAMS, getAnchorPoint } from './functions';
 import { cleanZero, isClose, isZero } from './numbers';
@@ -30,9 +32,20 @@ export function buildConstructionLayers(
   params: TransformParams,
   viewport: Viewport,
   sampleCount = 320,
+  customSpec?: ParsedCustomFunction | null,
 ): ConstructionLayers {
-  const baseAnchor = getAnchorPoint(fn, DEFAULT_PARAMS);
-  const finalAnchor = getAnchorPoint(fn, params);
+  if (fn === 'custom' && !customSpec) {
+    return { steps: [], anchorVector: null };
+  }
+
+  const baseAnchor =
+    fn === 'custom' && customSpec
+      ? getCustomAnchorPoint(customSpec, DEFAULT_PARAMS)
+      : getAnchorPoint(fn, DEFAULT_PARAMS);
+  const finalAnchor =
+    fn === 'custom' && customSpec
+      ? getCustomAnchorPoint(customSpec, params)
+      : getAnchorPoint(fn, params);
 
   let anchorVector: AnchorVector | null = null;
   if (baseAnchor && finalAnchor) {
@@ -63,10 +76,10 @@ export function buildConstructionLayers(
     steps.push({
       id: 'horizontal',
       label: 'Paso 1',
-      latex: formatEquationLatex(fn, step1Params, { includePrefix: false }),
+      latex: formatEquationLatex(fn, step1Params, { includePrefix: false, customSpec }),
       params: step1Params,
       colorVar: 'var(--param-h)',
-      sampled: sampleFunction(fn, step1Params, viewport, sampleCount),
+      sampled: sampleFunction(fn, step1Params, viewport, sampleCount, false, customSpec),
     });
   }
 
@@ -76,10 +89,10 @@ export function buildConstructionLayers(
     steps.push({
       id: 'vertical-scale',
       label: 'Paso 2',
-      latex: formatEquationLatex(fn, step2Params, { includePrefix: false }),
+      latex: formatEquationLatex(fn, step2Params, { includePrefix: false, customSpec }),
       params: step2Params,
       colorVar: 'var(--param-a)',
-      sampled: sampleFunction(fn, step2Params, viewport, sampleCount),
+      sampled: sampleFunction(fn, step2Params, viewport, sampleCount, false, customSpec),
     });
   }
 

@@ -1,4 +1,10 @@
 import {
+  customSpecToLatex,
+  customSpecToPlainUnicode,
+  evaluateCustomAst,
+  type ParsedCustomFunction,
+} from './customParser';
+import {
   formatTanExcludedExprLatex,
   formatTanExcludedExprUnicode,
 } from './domainRange';
@@ -17,6 +23,7 @@ export interface FormatEquationOptions {
   piMode?: boolean;
   includePrefix?: boolean;
   form?: EquationForm;
+  customSpec?: ParsedCustomFunction | null;
 }
 
 export interface FormatBridgeOptions {
@@ -193,13 +200,27 @@ export function formatEquationLatex(
     piMode = false,
     includePrefix = true,
     form = 'factored',
+    customSpec = null,
   } = options;
   const { a, b, h, k } = params;
   const prefix = includePrefix ? 'g(x) = ' : '';
   const trig = isTrigFn(fn);
 
+  if (fn === 'custom' && !customSpec) {
+    return `${prefix}\\text{Expresión inválida}`;
+  }
+
   if (isZero(b) && isUndefinedAtZeroB(fn)) {
     return `${prefix}\\text{No definida}`;
+  }
+
+  if (fn === 'custom' && customSpec && isZero(b)) {
+    const f0 = evaluateCustomAst(customSpec, 0);
+    if (f0 === null) {
+      return `${prefix}\\text{No definida}`;
+    }
+    const constVal = isZero(a) ? cleanZero(k) : cleanZero(a * f0 + k);
+    return `${prefix}${formatNumber(constVal)}`;
   }
 
   const kClean = cleanZero(k);
@@ -359,6 +380,19 @@ export function formatEquationLatex(
         : `${aPrefix}f(${inner})`;
       break;
     }
+    case 'custom': {
+      if (
+        customSpec &&
+        isClose(aClean, 1) &&
+        isClose(bClean, 1) &&
+        isZero(hClean) &&
+        isZero(kClean)
+      ) {
+        return `${prefix}${customSpecToLatex(customSpec)}`;
+      }
+      body = `${aPrefix}f(${inner})`;
+      break;
+    }
   }
 
   // Append vertical shift k
@@ -374,15 +408,28 @@ export function formatEquationLatex(
 export function formatEquationPlainUnicode(
   fn: BaseFnId,
   params: TransformParams,
-  options: Pick<FormatEquationOptions, 'piMode' | 'includePrefix' | 'form'> = {},
+  options: Pick<FormatEquationOptions, 'piMode' | 'includePrefix' | 'form' | 'customSpec'> = {},
 ): string {
-  const { piMode = false, includePrefix = true, form = 'factored' } = options;
+  const { piMode = false, includePrefix = true, form = 'factored', customSpec = null } = options;
   const { a, b, h, k } = params;
   const prefix = includePrefix ? 'g(x) = ' : '';
   const trig = isTrigFn(fn);
 
+  if (fn === 'custom' && !customSpec) {
+    return `${prefix}Expresión inválida`;
+  }
+
   if (isZero(b) && isUndefinedAtZeroB(fn)) {
     return `${prefix}No definida`;
+  }
+
+  if (fn === 'custom' && customSpec && isZero(b)) {
+    const f0 = evaluateCustomAst(customSpec, 0);
+    if (f0 === null) {
+      return `${prefix}No definida`;
+    }
+    const constVal = isZero(a) ? cleanZero(k) : cleanZero(a * f0 + k);
+    return `${prefix}${formatNumberUnicode(constVal)}`;
   }
 
   const kClean = cleanZero(k);
@@ -499,6 +546,19 @@ export function formatEquationPlainUnicode(
     case 'poly':
       body = `${aPrefix}f(${inner})`;
       break;
+    case 'custom': {
+      if (
+        customSpec &&
+        isClose(aClean, 1) &&
+        isClose(bClean, 1) &&
+        isZero(hClean) &&
+        isZero(kClean)
+      ) {
+        return `${prefix}${customSpecToPlainUnicode(customSpec)}`;
+      }
+      body = `${aPrefix}f(${inner})`;
+      break;
+    }
   }
 
   let kPart = '';

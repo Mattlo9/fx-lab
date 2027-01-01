@@ -440,4 +440,97 @@ describe('App V2 Classroom lab', () => {
     expect(screen.queryByTestId('param-badge-c')).not.toBeInTheDocument();
     expect(screen.getByTestId('param-badge-h')).toBeInTheDocument();
   });
+
+  it('supports Custom Precalculus functions, validation, presets, piecewise editor, expanded form, and challenge exit', () => {
+    render(<App />);
+
+    // Open custom function editor from 4th category tab
+    fireEvent.click(screen.getByTestId('fn-category-custom'));
+    expect(screen.getByTestId('fn-category-custom')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('custom-function-editor')).toBeInTheDocument();
+    const input = screen.getByTestId('custom-expr-input') as HTMLInputElement;
+    expect(input.value).toBe('sqrt(9 - x^2)');
+    expect(screen.getByRole('img', { name: 'g(x) = \\sqrt{9 - x^2}' })).toBeInTheDocument();
+
+    // Validation error feedback
+    fireEvent.change(input, { target: { value: 't^2' } });
+    expect(screen.getByTestId('custom-expr-error')).toHaveTextContent('Variable desconocida "t"');
+
+    // Preset rational with detected vertical asymptote
+    fireEvent.click(screen.getByTestId('custom-preset-rational-asymptote'));
+    expect(screen.getByRole('img', { name: 'g(x) = \\frac{x + 1}{x - 2}' })).toBeInTheDocument();
+    expect(screen.getByTestId('asymptote-x')).toHaveTextContent('x = 2');
+    expect(screen.getByText('asínt. v.')).toBeInTheDocument();
+    expect(screen.queryByText('x = h')).not.toBeInTheDocument();
+
+    // Transform custom function -> shows g(x) = a f(...) + k, algebraic bridge, expanded form, and discrete base f(x) line
+    fireEvent.click(screen.getByTestId('toggle-advanced-mode'));
+    setParamViaBadge('a', '2');
+    setParamViaBadge('b', '2');
+    setParamViaBadge('h', '3');
+    setParamViaBadge('k', '1');
+    expect(screen.getByTestId('custom-base-latex-line')).toBeInTheDocument();
+    expect(within(screen.getByTestId('custom-base-latex-line')).getByRole('img')).toHaveAttribute(
+      'aria-label',
+      'f(x) = \\frac{x + 1}{x - 2}',
+    );
+    expect(screen.getByTestId('algebraic-bridge')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('form-expanded'));
+    const expandedEqImg = within(screen.getByTestId('equation-card')).getAllByRole('img')[0];
+    expect(expandedEqImg.getAttribute('aria-label')).toContain('f(');
+    expect(expandedEqImg.getAttribute('aria-label')).toContain('6');
+
+    // Switch to piecewise editor and apply jump preset
+    fireEvent.click(screen.getByTestId('custom-mode-piecewise'));
+    fireEvent.click(screen.getByTestId('custom-preset-piecewise-jump'));
+    expect((screen.getByTestId('piecewise-expr-0') as HTMLInputElement).value).toBe('x^2');
+    expect((screen.getByTestId('piecewise-cond-1') as HTMLInputElement).value).toBe('x >= 0');
+
+    // Add a branch and edit it bidirectionally
+    fireEvent.click(screen.getByTestId('btn-add-branch'));
+    expect(screen.getByTestId('piecewise-expr-2')).toBeInTheDocument();
+
+    // Enter challenge mode -> cleanly switches back to built-in function and hides custom category tab
+    fireEvent.click(screen.getByTestId('mode-challenge'));
+    expect(screen.queryByTestId('fn-category-custom')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Cuadrática' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('hydrates custom function expression from URL query params', () => {
+    window.history.replaceState(null, '', '/?fn=custom&expr=x%5E3%20-%203x');
+    render(<App />);
+
+    expect(screen.getByTestId('fn-category-custom')).toHaveAttribute('aria-pressed', 'true');
+    expect((screen.getByTestId('custom-expr-input') as HTMLInputElement).value).toBe('x^3 - 3x');
+    expect(screen.getByRole('img', { name: 'g(x) = x^3 - 3x' })).toBeInTheDocument();
+  });
+
+  it('preserves trailing spaces and empty rows while editing piecewise branches', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByTestId('fn-category-custom'));
+    fireEvent.click(screen.getByTestId('custom-mode-piecewise'));
+    fireEvent.click(screen.getByTestId('custom-preset-piecewise-jump'));
+
+    const cond0 = screen.getByTestId('piecewise-cond-0') as HTMLInputElement;
+    fireEvent.change(cond0, { target: { value: 'x < ' } });
+    expect(cond0.value).toBe('x < ');
+
+    const expr1 = screen.getByTestId('piecewise-expr-1') as HTMLInputElement;
+    const cond1 = screen.getByTestId('piecewise-cond-1') as HTMLInputElement;
+    fireEvent.change(expr1, { target: { value: '' } });
+    fireEvent.change(cond1, { target: { value: '' } });
+    expect(screen.getByTestId('piecewise-expr-1')).toBeInTheDocument();
+    expect(screen.getByTestId('piecewise-cond-1')).toBeInTheDocument();
+  });
+
+  it('exits custom function cleanly when hydrating challenge mode from URL', () => {
+    window.history.replaceState(null, '', '/?fn=custom&mode=challenge&expr=sin(x)');
+    render(<App />);
+
+    expect(screen.getByTestId('challenge-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('fn-category-custom')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Cuadrática' })).toHaveAttribute('aria-selected', 'true');
+  });
 });
