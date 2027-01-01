@@ -14,6 +14,7 @@ import {
   describeTransformations,
   formatEquationLatex,
   getWitnessPoints,
+  isClose,
 } from '@/math';
 import { useLabState } from '@/state/useLabState';
 
@@ -61,10 +62,11 @@ export default function App() {
       titleText: formatEquationLatex(lab.fn, lab.params, {
         colorCoded: false,
         piMode: lab.isPiMode,
+        form: lab.equationForm,
       }),
       subtitleText: describeTransformations(lab.fn, lab.params, { piMode: lab.isPiMode }),
     }),
-    [lab.theme, lab.fn, lab.params, lab.isPiMode],
+    [lab.theme, lab.fn, lab.params, lab.isPiMode, lab.equationForm],
   );
 
   const handleExportPng = useCallback(async () => {
@@ -85,6 +87,7 @@ export default function App() {
   const isChallengeMode = lab.mode === 'challenge';
   const lockA = isChallengeMode && lab.challengeLevel === 1;
   const hideAdvanced = isChallengeMode && lab.challengeLevel < 3;
+  const showFormToggle = !hideAdvanced && (lab.advancedMode || !isClose(lab.params.b, 1));
 
   return (
     <TooltipProvider delayDuration={180}>
@@ -164,6 +167,9 @@ export default function App() {
               colorCoded={lab.colorCoded}
               theme={lab.theme}
               piMode={lab.isPiMode}
+              equationForm={lab.equationForm}
+              showFormToggle={showFormToggle}
+              onChangeEquationForm={lab.setEquationForm}
               onToggleColorCoded={lab.toggleColorCoded}
             />
 
@@ -181,9 +187,11 @@ export default function App() {
                   colorCoded={lab.colorCoded}
                   piMode={lab.isPiMode}
                   advancedMode={lab.advancedMode}
+                  equationForm={lab.equationForm}
                   lockA={lockA}
                   hideAdvanced={hideAdvanced}
                   onChangeParam={lab.setParam}
+                  onChangeExpandedC={lab.setExpandedC}
                   onToggleAdvancedMode={lab.toggleAdvancedMode}
                   onReset={lab.resetParams}
                 />

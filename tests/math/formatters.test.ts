@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PARAMS, PARAM_COLORS_LIGHT, formatEquationLatex } from '@/math';
+import {
+  DEFAULT_PARAMS,
+  PARAM_COLORS_LIGHT,
+  computeExpandedC,
+  computeHFromExpandedC,
+  formatAlgebraicBridgeLatex,
+  formatEquationLatex,
+} from '@/math';
 
 describe('formatEquationLatex', () => {
   it('renders clean identity equations without redundant 1 or + 0', () => {
@@ -107,5 +114,119 @@ describe('formatEquationLatex', () => {
         { piMode: true, includePrefix: false },
       ),
     ).toBe('\\sin(x + \\pi) + 1');
+  });
+});
+
+describe('expanded vs factored form helpers', () => {
+  it('converts accurately between h and expanded c = -b * h', () => {
+    expect(computeExpandedC(2, 3)).toBe(-6);
+    expect(computeExpandedC(-2, 2)).toBe(4);
+    expect(computeExpandedC(2, 0)).toBe(0);
+    expect(computeExpandedC(0, 5)).toBe(0);
+
+    expect(computeHFromExpandedC(2, -6)).toBe(3);
+    expect(computeHFromExpandedC(-2, 4)).toBe(2);
+    expect(computeHFromExpandedC(-1, 4)).toBe(4);
+    expect(computeHFromExpandedC(2, 0)).toBe(0);
+    expect(computeHFromExpandedC(0, 4)).toBeNull();
+  });
+
+  it('formats all 7 base functions cleanly in expanded bx + c form', () => {
+    const params = { a: 1, b: 2, h: 3, k: 0 };
+    expect(formatEquationLatex('quad', params, { form: 'expanded' })).toBe('g(x) = (2x - 6)^2');
+    expect(formatEquationLatex('abs', params, { form: 'expanded' })).toBe(
+      'g(x) = \\left|2x - 6\\right|',
+    );
+    expect(formatEquationLatex('sqrt', params, { form: 'expanded' })).toBe(
+      'g(x) = \\sqrt{2x - 6}',
+    );
+    expect(formatEquationLatex('exp', params, { form: 'expanded' })).toBe('g(x) = 2^{2x - 6}');
+    expect(formatEquationLatex('sin', params, { form: 'expanded' })).toBe('g(x) = \\sin(2x - 6)');
+    expect(formatEquationLatex('inv', params, { form: 'expanded' })).toBe(
+      'g(x) = \\frac{1}{2x - 6}',
+    );
+    expect(formatEquationLatex('log2', params, { form: 'expanded' })).toBe(
+      'g(x) = \\log_2(2x - 6)',
+    );
+  });
+
+  it('handles b = 1, b = -1, negative b with positive c, and c = 0 consistently', () => {
+    expect(formatEquationLatex('quad', { a: 1, b: 1, h: 3, k: 0 }, { form: 'expanded' })).toBe(
+      'g(x) = (x - 3)^2',
+    );
+    expect(formatEquationLatex('quad', { a: 1, b: 1, h: -3, k: 0 }, { form: 'expanded' })).toBe(
+      'g(x) = (x + 3)^2',
+    );
+    expect(formatEquationLatex('sqrt', { a: 1, b: -1, h: 4, k: 0 }, { form: 'expanded' })).toBe(
+      'g(x) = \\sqrt{-x + 4}',
+    );
+    expect(formatEquationLatex('sqrt', { a: 1, b: -2, h: 2, k: 0 }, { form: 'expanded' })).toBe(
+      'g(x) = \\sqrt{-2x + 4}',
+    );
+    expect(formatEquationLatex('log2', { a: 1, b: -3, h: 2, k: 0 }, { form: 'expanded' })).toBe(
+      'g(x) = \\log_2(-3x + 6)',
+    );
+    expect(formatEquationLatex('quad', { a: 1, b: 2, h: 0, k: 0 }, { form: 'expanded' })).toBe(
+      'g(x) = (2x)^2',
+    );
+    expect(formatEquationLatex('sqrt', { a: 1, b: -1, h: 0, k: 0 }, { form: 'expanded' })).toBe(
+      'g(x) = \\sqrt{-x}',
+    );
+  });
+
+  it('supports color coding and piMode in expanded form', () => {
+    const colored = formatEquationLatex(
+      'sqrt',
+      { a: 1, b: -2, h: 2, k: 0 },
+      { form: 'expanded', colorCoded: true, colors: PARAM_COLORS_LIGHT },
+    );
+    expect(colored).toContain(`\\textcolor{${PARAM_COLORS_LIGHT.b}}{-2}x`);
+    expect(colored).toContain(`+ \\textcolor{${PARAM_COLORS_LIGHT.h}}{4}`);
+
+    expect(
+      formatEquationLatex(
+        'sin',
+        { a: 1, b: 2, h: Math.PI / 2, k: 0 },
+        { form: 'expanded', piMode: true },
+      ),
+    ).toBe('g(x) = \\sin(2x - \\pi)');
+
+    expect(
+      formatEquationLatex(
+        'sin',
+        { a: 1, b: 2, h: -Math.PI / 4, k: 0 },
+        { form: 'expanded', piMode: true },
+      ),
+    ).toBe('g(x) = \\sin\\left(2x + \\frac{\\pi}{2}\\right)');
+  });
+
+  it('formats algebraic bridge only when b != 0, b != 1, and h != 0', () => {
+    expect(formatAlgebraicBridgeLatex({ a: 1, b: 1, h: 3, k: 0 })).toBeNull();
+    expect(formatAlgebraicBridgeLatex({ a: 1, b: 2, h: 0, k: 0 })).toBeNull();
+    expect(formatAlgebraicBridgeLatex({ a: 1, b: 0, h: 3, k: 0 })).toBeNull();
+
+    expect(
+      formatAlgebraicBridgeLatex({ a: 1, b: 2, h: 3, k: 0 }, { form: 'expanded' }),
+    ).toBe('2x - 6 = 2(x - 3) \\;\\;(h = -\\tfrac{-6}{2} = 3)');
+
+    expect(
+      formatAlgebraicBridgeLatex({ a: 1, b: 2, h: 3, k: 0 }, { form: 'factored' }),
+    ).toBe('2(x - 3) = 2x - 6 \\;\\;(c = -6)');
+
+    expect(
+      formatAlgebraicBridgeLatex(
+        { a: 1, b: -1, h: 2, k: 0 },
+        { form: 'expanded', colorCoded: true, colors: PARAM_COLORS_LIGHT },
+      ),
+    ).toBe(
+      `\\textcolor{${PARAM_COLORS_LIGHT.b}}{-}x + \\textcolor{${PARAM_COLORS_LIGHT.h}}{2} = \\textcolor{${PARAM_COLORS_LIGHT.b}}{-}(x - \\textcolor{${PARAM_COLORS_LIGHT.h}}{2}) \\;\\;(h = -\\tfrac{\\textcolor{${PARAM_COLORS_LIGHT.h}}{2}}{\\textcolor{${PARAM_COLORS_LIGHT.b}}{-1}} = \\textcolor{${PARAM_COLORS_LIGHT.h}}{2})`,
+    );
+
+    expect(
+      formatAlgebraicBridgeLatex(
+        { a: 1, b: 2, h: Math.PI / 2, k: 0 },
+        { form: 'expanded', piMode: true },
+      ),
+    ).toBe('2x - \\pi = 2(x - \\frac{\\pi}{2}) \\;\\;(h = -\\tfrac{-\\pi}{2} = \\frac{\\pi}{2})');
   });
 });

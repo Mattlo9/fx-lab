@@ -1,12 +1,28 @@
 import { PARAM_COLORS_LIGHT } from './functions';
 import { cleanZero, formatNumber, formatPiLatex, isClose, isZero } from './numbers';
-import type { BaseFnId, ParamColors, TransformParams } from './types';
+import type { BaseFnId, EquationForm, ParamColors, TransformParams } from './types';
 
 export interface FormatEquationOptions {
   colorCoded?: boolean;
   colors?: ParamColors;
   piMode?: boolean;
   includePrefix?: boolean;
+  form?: EquationForm;
+}
+
+export interface FormatBridgeOptions {
+  colorCoded?: boolean;
+  colors?: ParamColors;
+  piMode?: boolean;
+  form?: EquationForm;
+}
+
+export function computeExpandedC(b: number, h: number): number {
+  return cleanZero(-b * h);
+}
+
+export function computeHFromExpandedC(b: number, c: number): number | null {
+  return isZero(b) ? null : cleanZero(-c / b);
 }
 
 function wrapColor(text: string, color: string, enabled: boolean): string {
@@ -15,6 +31,96 @@ function wrapColor(text: string, color: string, enabled: boolean): string {
 
 function needsAutoParens(inner: string): boolean {
   return inner.includes('(') || inner.includes('\\frac');
+}
+
+interface InnerFormatContext {
+  colorCoded: boolean;
+  colors: ParamColors;
+  usePi: boolean;
+}
+
+function buildFactoredInner(bClean: number, hClean: number, ctx: InnerFormatContext): string {
+  const { colorCoded, colors, usePi } = ctx;
+  const hAbs = Math.abs(hClean);
+  const hAbsStr = usePi ? formatPiLatex(hAbs) : formatNumber(hAbs);
+  const hAbsTok = wrapColor(hAbsStr, colors.h, colorCoded);
+
+  const bStr = formatNumber(bClean);
+  const bTok = wrapColor(bStr, colors.b, colorCoded);
+  const bNegTok = wrapColor('-', colors.b, colorCoded);
+
+  if (isZero(hClean)) {
+    if (isClose(bClean, 1)) return 'x';
+    if (isClose(bClean, -1)) return `${bNegTok}x`;
+    return `${bTok}x`;
+  }
+
+  const shift = hClean > 0 ? `x - ${hAbsTok}` : `x + ${hAbsTok}`;
+  if (isClose(bClean, 1)) return shift;
+  if (isClose(bClean, -1)) return `${bNegTok}(${shift})`;
+  return `${bTok}(${shift})`;
+}
+
+function buildExpandedInner(bClean: number, hClean: number, ctx: InnerFormatContext): string {
+  const { colorCoded, colors, usePi } = ctx;
+  const bStr = formatNumber(bClean);
+  const bTok = wrapColor(bStr, colors.b, colorCoded);
+  const bNegTok = wrapColor('-', colors.b, colorCoded);
+
+  let bTerm: string;
+  if (isClose(bClean, 1)) {
+    bTerm = 'x';
+  } else if (isClose(bClean, -1)) {
+    bTerm = `${bNegTok}x`;
+  } else {
+    bTerm = `${bTok}x`;
+  }
+
+  const cClean = computeExpandedC(bClean, hClean);
+  if (isZero(cClean)) {
+    return bTerm;
+  }
+
+  const cAbs = Math.abs(cClean);
+  const cAbsStr = usePi ? formatPiLatex(cAbs) : formatNumber(cAbs);
+  const cAbsTok = wrapColor(cAbsStr, colors.h, colorCoded);
+  return cClean > 0 ? `${bTerm} + ${cAbsTok}` : `${bTerm} - ${cAbsTok}`;
+}
+
+export function formatAlgebraicBridgeLatex(
+  params: TransformParams,
+  options: FormatBridgeOptions = {},
+): string | null {
+  const {
+    colorCoded = false,
+    colors = PARAM_COLORS_LIGHT,
+    piMode = false,
+    form = 'factored',
+  } = options;
+
+  const bClean = cleanZero(params.b);
+  const hClean = cleanZero(params.h);
+  if (isZero(bClean) || isClose(bClean, 1) || isZero(hClean)) {
+    return null;
+  }
+
+  const cClean = computeExpandedC(bClean, hClean);
+  const ctx: InnerFormatContext = { colorCoded, colors, usePi: piMode };
+  const factored = buildFactoredInner(bClean, hClean, ctx);
+  const expanded = buildExpandedInner(bClean, hClean, ctx);
+
+  const bTok = wrapColor(formatNumber(bClean), colors.b, colorCoded);
+  const cSignedStr = piMode ? formatPiLatex(cClean) : formatNumber(cClean);
+  const cSignedTok = wrapColor(cSignedStr, colors.h, colorCoded);
+  const hSignedStr = piMode ? formatPiLatex(hClean) : formatNumber(hClean);
+  const hSignedTok = wrapColor(hSignedStr, colors.h, colorCoded);
+
+  if (form === 'expanded') {
+    const fracCmd = cSignedStr.includes('\\frac') ? '\\frac' : '\\tfrac';
+    return `${expanded} = ${factored} \\;\\;(h = -${fracCmd}{${cSignedTok}}{${bTok}} = ${hSignedTok})`;
+  }
+
+  return `${factored} = ${expanded} \\;\\;(c = ${cSignedTok})`;
 }
 
 export function formatEquationLatex(
@@ -27,6 +133,7 @@ export function formatEquationLatex(
     colors = PARAM_COLORS_LIGHT,
     piMode = false,
     includePrefix = true,
+    form = 'factored',
   } = options;
   const { a, b, h, k } = params;
   const prefix = includePrefix ? 'g(x) = ' : '';
@@ -40,7 +147,8 @@ export function formatEquationLatex(
   const kTok = wrapColor(kStr, colors.k, colorCoded);
 
   const hClean = cleanZero(h);
-  const hSignedStr = piMode && fn === 'sin' ? formatPiLatex(hClean) : formatNumber(hClean);
+  const usePi = piMode && fn === 'sin';
+  const hSignedStr = usePi ? formatPiLatex(hClean) : formatNumber(hClean);
   const hSignedTok = wrapColor(hSignedStr, colors.h, colorCoded);
 
   // Case a = 0: constant function preserving explicit domain restriction
@@ -64,35 +172,13 @@ export function formatEquationLatex(
     return `${prefix}${kTok}`;
   }
 
-  // Build inner argument: b(x - h)
-  const hAbs = Math.abs(hClean);
-  const hAbsStr = piMode && fn === 'sin' ? formatPiLatex(hAbs) : formatNumber(hAbs);
-  const hAbsTok = wrapColor(hAbsStr, colors.h, colorCoded);
-
+  // Build inner argument: b(x - h) or bx + c
   const bClean = cleanZero(b);
-  const bStr = formatNumber(bClean);
-  const bTok = wrapColor(bStr, colors.b, colorCoded);
-  const bNegTok = wrapColor('-', colors.b, colorCoded);
-
-  let inner: string;
-  if (isZero(hClean)) {
-    if (isClose(bClean, 1)) {
-      inner = 'x';
-    } else if (isClose(bClean, -1)) {
-      inner = `${bNegTok}x`;
-    } else {
-      inner = `${bTok}x`;
-    }
-  } else {
-    const shift = hClean > 0 ? `x - ${hAbsTok}` : `x + ${hAbsTok}`;
-    if (isClose(bClean, 1)) {
-      inner = shift;
-    } else if (isClose(bClean, -1)) {
-      inner = `${bNegTok}(${shift})`;
-    } else {
-      inner = `${bTok}(${shift})`;
-    }
-  }
+  const innerCtx: InnerFormatContext = { colorCoded, colors, usePi };
+  const inner =
+    form === 'expanded'
+      ? buildExpandedInner(bClean, hClean, innerCtx)
+      : buildFactoredInner(bClean, hClean, innerCtx);
 
   // Build factor a tokens
   const aClean = cleanZero(a);

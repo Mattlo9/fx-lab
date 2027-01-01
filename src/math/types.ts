@@ -4,6 +4,8 @@ export type FeatureTier = 'mvp' | 'v15';
 
 export type ParamKey = 'a' | 'b' | 'h' | 'k';
 
+export type EquationForm = 'factored' | 'expanded';
+
 export type ThemeMode = 'light' | 'dark';
 
 export interface TransformParams {

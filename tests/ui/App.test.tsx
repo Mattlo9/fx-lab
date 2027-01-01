@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 
 function selectFunctionTab(name: string) {
@@ -9,7 +9,7 @@ function selectFunctionTab(name: string) {
   fireEvent.click(tab);
 }
 
-function setParamViaBadge(paramKey: 'a' | 'b' | 'h' | 'k', value: string) {
+function setParamViaBadge(paramKey: 'a' | 'b' | 'h' | 'k' | 'c', value: string) {
   fireEvent.click(screen.getByTestId(`param-badge-${paramKey}`));
   const input = screen.getByTestId(`param-input-${paramKey}`);
   fireEvent.change(input, { target: { value } });
@@ -228,5 +228,149 @@ describe('App V2 Classroom lab', () => {
 
     fireEvent.click(screen.getByTestId('btn-random-challenge'));
     expect(screen.getByTestId('challenge-status')).toHaveTextContent('Iguala la curva Meta');
+  });
+
+  it('toggles factored vs expanded form, shows algebraic bridge, and edits c bidirectionally', () => {
+    render(<App />);
+
+    expect(screen.queryByTestId('form-factored')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('form-expanded')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('toggle-advanced-mode'));
+    const factoredBtn = screen.getByTestId('form-factored');
+    const expandedBtn = screen.getByTestId('form-expanded');
+    expect(factoredBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(expandedBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByTestId('algebraic-bridge')).not.toBeInTheDocument();
+
+    setParamViaBadge('b', '2');
+    setParamViaBadge('h', '3');
+
+    // Algebraic bridge appears in factored mode too when b != 1 and h != 0
+    expect(screen.getByTestId('algebraic-bridge')).toBeInTheDocument();
+
+    // Switch to expanded mode: equation becomes (2x - 6)^2 and c badge shows -6.0
+    fireEvent.click(expandedBtn);
+    expect(expandedBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(factoredBtn).toHaveAttribute('aria-pressed', 'false');
+
+    const eqImg = within(screen.getByTestId('equation-card')).getAllByRole('img')[0];
+    expect(eqImg.getAttribute('aria-label')).toContain('2');
+    expect(eqImg.getAttribute('aria-label')).toContain('6');
+    expect(screen.getByTestId('param-badge-c')).toHaveTextContent('-6.0');
+    expect(screen.getByText('h = 3')).toBeInTheDocument();
+
+    const bridgeImg = within(screen.getByTestId('algebraic-bridge')).getByRole('img');
+    expect(bridgeImg.getAttribute('aria-label')).toContain('\\tfrac');
+
+    // Editing c updates h = -c/b bidirectionally
+    setParamViaBadge('c', '4');
+    expect(screen.getByText('h = -2')).toBeInTheDocument();
+    expect(screen.getByTestId('natural-language-summary')).toHaveTextContent(
+      'Comprimida horizontalmente por factor 2 y desplazada 2 unidades a la izquierda.',
+    );
+
+    // Setting b = 0 disables c input, exposes alert note, and uses domain-specific aria-label
+    setParamViaBadge('b', '0');
+    const cBadgeZero = screen.getByTestId('param-badge-c');
+    expect(cBadgeZero).toBeDisabled();
+    expect(cBadgeZero.getAttribute('aria-label')).toContain('h = −c/b no está definido cuando b = 0');
+    expect(cBadgeZero.getAttribute('aria-label')).not.toContain('Bloqueado en este nivel');
+    expect(screen.getByText('requiere b ≠ 0')).toBeInTheDocument();
+    const zeroNote = screen.getByTestId('expanded-c-zero-note');
+    expect(zeroNote).toHaveAttribute('role', 'alert');
+    expect(zeroNote).toHaveTextContent('h = −c/b no está definido cuando b = 0.');
+    expect(screen.queryByTestId('algebraic-bridge')).not.toBeInTheDocument();
+
+    // Hiding algebraic bridge when a = 0 (constant function g(x) = k)
+    setParamViaBadge('b', '2');
+    setParamViaBadge('c', '-6');
+    expect(screen.getByTestId('algebraic-bridge')).toBeInTheDocument();
+    setParamViaBadge('a', '0');
+    expect(screen.queryByTestId('algebraic-bridge')).not.toBeInTheDocument();
+    setParamViaBadge('a', '1');
+
+    // Disabling advanced mode resets form to factored and b to 1
+    fireEvent.click(screen.getByTestId('toggle-advanced-mode'));
+    expect(screen.queryByTestId('param-badge-c')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('form-expanded')).not.toBeInTheDocument();
+    expect(screen.getByTestId('param-badge-h')).toHaveTextContent('3.0');
+  });
+
+  it('aligns expanded c slider bounds without dead zones and preserves pi/4 grid', () => {
+    window.history.replaceState(null, '', '/?fn=quad&b=0.5&h=2&form=expanded');
+    render(<App />);
+
+    const getCSliderThumb = () =>
+      within(screen.getByLabelText(/Parámetro c/)).getByRole('slider');
+
+    const cSlider = getCSliderThumb();
+    expect(Number(cSlider.getAttribute('aria-valuemin'))).toBeCloseTo(-4, 6);
+    expect(Number(cSlider.getAttribute('aria-valuemax'))).toBeCloseTo(4, 6);
+
+    // Clamping when editing c beyond bounds sets h = 8 -> c = -4
+    setParamViaBadge('c', '-10');
+    expect(screen.getByText('h = 8')).toBeInTheDocument();
+    expect(screen.getByTestId('param-badge-c')).toHaveTextContent('-4.0');
+
+    // In piMode, b = -1 -> [-2pi, 2pi] and b = 0.5 -> [-pi, pi]
+    selectFunctionTab('Seno');
+    setParamViaBadge('b', '-1');
+    const cSliderSinNeg1 = getCSliderThumb();
+    expect(Number(cSliderSinNeg1.getAttribute('aria-valuemin'))).toBeCloseTo(-2 * Math.PI, 5);
+    expect(Number(cSliderSinNeg1.getAttribute('aria-valuemax'))).toBeCloseTo(2 * Math.PI, 5);
+
+    setParamViaBadge('b', '0.5');
+    const cSliderSinHalf = getCSliderThumb();
+    expect(Number(cSliderSinHalf.getAttribute('aria-valuemin'))).toBeCloseTo(-Math.PI, 5);
+    expect(Number(cSliderSinHalf.getAttribute('aria-valuemax'))).toBeCloseTo(Math.PI, 5);
+  });
+
+  it('copies expanded plain LaTeX and enforces factored form when adv=0 in URL', () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    window.history.replaceState(null, '', '/?fn=quad&b=2&h=3&form=expanded');
+    const { unmount } = render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar LaTeX de la ecuación' }));
+    expect(writeText).toHaveBeenCalledWith('g(x) = (2x - 6)^2');
+    unmount();
+
+    // Explicit adv=0 with form=expanded keeps advancedMode off and resets equationForm to factored
+    window.history.replaceState(null, '', '/?fn=quad&form=expanded&adv=0');
+    render(<App />);
+    expect(screen.queryByTestId('form-expanded')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('param-badge-c')).not.toBeInTheDocument();
+    expect(window.location.search).not.toContain('form=expanded');
+  });
+
+  it('supports piMode in expanded form and hydrates form=expanded from URL', () => {
+    window.history.replaceState(null, '', '/?fn=sin&b=2&h=pi/2&form=expanded');
+    render(<App />);
+
+    expect(screen.getByRole('tab', { name: 'Seno' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('form-expanded')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('param-badge-c')).toHaveTextContent('-π');
+    expect(screen.getByText('h = π/2')).toBeInTheDocument();
+
+    const eqImg = within(screen.getByTestId('equation-card')).getAllByRole('img')[0];
+    expect(eqImg.getAttribute('aria-label')).toMatch(/\\sin\(.*2.*x - .*\\pi\}?\)/);
+
+    const bridgeImg = within(screen.getByTestId('algebraic-bridge')).getByRole('img');
+    expect(bridgeImg.getAttribute('aria-label')).toContain('\\pi');
+  });
+
+  it('resets expanded form to factored when entering Challenge level 1', () => {
+    window.history.replaceState(null, '', '/?fn=quad&b=2&h=3&form=expanded');
+    render(<App />);
+
+    expect(screen.getByTestId('form-expanded')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('mode-challenge'));
+    expect(screen.queryByTestId('form-expanded')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('param-badge-c')).not.toBeInTheDocument();
+    expect(screen.getByTestId('param-badge-h')).toBeInTheDocument();
   });
 });
