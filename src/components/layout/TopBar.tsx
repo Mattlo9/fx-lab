@@ -1,27 +1,20 @@
 import {
   Check,
-  Compass,
   DownloadSimple,
   Link as LinkIcon,
   Moon,
   Sun,
-  Target,
 } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import type { BaseFnId, ChallengeLevel, ThemeMode } from '@/math';
-import type { LabMode } from '@/state/useLabState';
+import type { BaseFnId, ThemeMode } from '@/math';
 import { ExportMenuContent, MobileMenuToggle, MobileNavDrawer } from './TopBarShared';
 import { useTopBarActions } from './useTopBarActions';
 
 export interface TopBarProps {
-  mode: LabMode;
   theme: ThemeMode;
   fn?: BaseFnId;
-  challengeLevel?: ChallengeLevel;
-  challengeStreak?: number;
-  onSelectMode: (mode: LabMode) => void;
   onToggleTheme: () => void;
   onCopyShareUrl: () => Promise<boolean>;
   onExportPng: () => Promise<void>;
@@ -29,12 +22,8 @@ export interface TopBarProps {
 }
 
 export function TopBar({
-  mode,
   theme,
   fn = 'quad',
-  challengeLevel = 1,
-  challengeStreak = 0,
-  onSelectMode,
   onToggleTheme,
   onCopyShareUrl,
   onExportPng,
@@ -51,7 +40,7 @@ export function TopBar({
   return (
     <header className="w-full shrink-0 border-b border-hairline bg-surface px-3 py-2 sm:px-4">
       <div className="flex items-center justify-between gap-2 sm:gap-3">
-        {/* Left: Monogram + Underlined Mode Tabs */}
+        {/* Left: Monogram */}
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <div
             aria-label="fx lab"
@@ -59,66 +48,6 @@ export function TopBar({
           >
             f(x)
           </div>
-
-          <span className="h-6 w-px bg-hairline shrink-0" aria-hidden="true" />
-
-          <nav
-            aria-label="Modo de laboratorio"
-            role="tablist"
-            className="inline-flex items-center gap-1 shrink-0"
-          >
-            <button
-              type="button"
-              role="tab"
-              data-testid="mode-explore"
-              aria-selected={mode === 'explore'}
-              onClick={() => onSelectMode('explore')}
-              className={`relative inline-flex items-center gap-1 rounded-lg px-2 sm:px-3 py-1 whitespace-nowrap transition-[color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink select-none ${
-                mode === 'explore'
-                  ? 'caption-3 text-ink'
-                  : 'caption-4 text-ink-muted hover:text-ink hover:bg-hover'
-              }`}
-            >
-              <Compass
-                size={14}
-                weight={mode === 'explore' ? 'bold' : 'regular'}
-                aria-hidden="true"
-              />
-              <span>Explorar</span>
-              {mode === 'explore' && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-ink"
-                />
-              )}
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              data-testid="mode-challenge"
-              aria-selected={mode === 'challenge'}
-              onClick={() => onSelectMode('challenge')}
-              className={`relative inline-flex items-center gap-1 rounded-lg px-2 sm:px-3 py-1 whitespace-nowrap transition-[color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink select-none ${
-                mode === 'challenge'
-                  ? 'caption-3 text-ink'
-                  : 'caption-4 text-ink-muted hover:text-ink hover:bg-hover'
-              }`}
-            >
-              <Target
-                size={14}
-                weight={mode === 'challenge' ? 'bold' : 'regular'}
-                aria-hidden="true"
-              />
-              <span>Desafío</span>
-              {mode === 'challenge' && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-2 bottom-0 h-0.5 rounded-full bg-ink"
-                />
-              )}
-            </button>
-          </nav>
         </div>
 
         {/* Right: Utilities (Desktop) */}
@@ -217,11 +146,8 @@ export function TopBar({
         id={drawerId}
         open={actions.mobileMenuOpen}
         onClose={() => actions.setMobileMenuOpen(false)}
-        mode={mode}
         theme={theme}
         fn={fn}
-        challengeLevel={challengeLevel}
-        challengeStreak={challengeStreak}
         actions={actions}
         onToggleTheme={onToggleTheme}
       />

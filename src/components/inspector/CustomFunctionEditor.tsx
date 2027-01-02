@@ -1,21 +1,38 @@
-import { useEffect, useRef, useState } from 'react';
-import { Plus, Trash } from '@phosphor-icons/react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, Plus, SlidersHorizontal, Trash } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
+import { MathInputField, type MathFieldHandle, type MathFieldKind } from '@/components/ui/MathInputField';
+import { MathKatex } from '@/components/ui/MathKatex';
 import {
   CUSTOM_PRESETS,
+  detectBaseFamilyTransform,
   parsePiecewiseBranches,
   serializePiecewiseBranches,
   type CustomParseResult,
+  type DetectedFamilyTransform,
   type PiecewiseBranch,
 } from '@/math';
+import { MathKeypadDock } from './MathKeypadDock';
 
 export interface CustomFunctionEditorProps {
   expr: string;
   parsed: CustomParseResult;
+  piAxisEnabled?: boolean;
   onChangeExpr: (expr: string) => void;
+  onApplyDetectedFamily?: (match: DetectedFamilyTransform) => void;
 }
 
 type EditorMode = 'expr' | 'piecewise';
+
+interface QuickSymbolDef {
+  id: string;
+  ariaLabel: string;
+  katex?: string;
+  label?: string;
+  latex: string;
+  fallbackText: string;
+  fallbackBackOffset?: number;
+}
 
 const MIN_BRANCHES = 2;
 const MAX_BRANCHES = 4;
@@ -23,10 +40,37 @@ const MAX_BRANCHES = 4;
 const EXPR_PRESETS = CUSTOM_PRESETS.filter((p) => p.category === 'expr');
 const PIECEWISE_PRESETS = CUSTOM_PRESETS.filter((p) => p.category === 'piecewise');
 
+const EXPR_QUICK_KEYS: readonly QuickSymbolDef[] = [
+  { id: 'pow-2', ariaLabel: 'Al cuadrado', katex: 'x^2', latex: '^{2}', fallbackText: '^2' },
+  { id: 'pow-n', ariaLabel: 'Exponente', katex: 'x^{\\square}', latex: '^{#?}', fallbackText: '^()', fallbackBackOffset: 1 },
+  { id: 'frac', ariaLabel: 'Fracción', katex: '\\frac{a}{b}', latex: '\\frac{#?}{#?}', fallbackText: '()/()', fallbackBackOffset: 4 },
+  { id: 'sqrt', ariaLabel: 'Raíz cuadrada', katex: '\\sqrt{\\square}', latex: '\\sqrt{#?}', fallbackText: 'sqrt()', fallbackBackOffset: 1 },
+  { id: 'abs', ariaLabel: 'Valor absoluto', katex: '|x|', latex: '\\left|#?\\right|', fallbackText: '||', fallbackBackOffset: 1 },
+  { id: 'pi', ariaLabel: 'Pi', katex: '\\pi', latex: '\\pi', fallbackText: 'pi' },
+];
+
+const PIECEWISE_QUICK_KEYS: readonly QuickSymbolDef[] = [
+  { id: 'pow-2', ariaLabel: 'Al cuadrado', katex: 'x^2', latex: '^{2}', fallbackText: '^2' },
+  { id: 'frac', ariaLabel: 'Fracción', katex: '\\frac{a}{b}', latex: '\\frac{#?}{#?}', fallbackText: '()/()', fallbackBackOffset: 4 },
+  { id: 'sqrt', ariaLabel: 'Raíz cuadrada', katex: '\\sqrt{\\square}', latex: '\\sqrt{#?}', fallbackText: 'sqrt()', fallbackBackOffset: 1 },
+  { id: 'lt', ariaLabel: 'Menor que', label: '<', latex: '<', fallbackText: '<' },
+  { id: 'le', ariaLabel: 'Menor o igual que', label: '≤', latex: '\\le ', fallbackText: '<=' },
+  { id: 'ge', ariaLabel: 'Mayor o igual que', label: '≥', latex: '\\ge ', fallbackText: '>=' },
+];
+
+function detectTouchDevice(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  return window.matchMedia('(pointer: coarse)').matches;
+}
+
 export function CustomFunctionEditor({
   expr,
   parsed,
+  piAxisEnabled = true,
   onChangeExpr,
+  onApplyDetectedFamily,
 }: CustomFunctionEditorProps) {
   const [editorMode, setEditorMode] = useState<EditorMode>(() =>
     expr.trim().startsWith('{') ? 'piecewise' : 'expr',
@@ -39,7 +83,20 @@ export function CustomFunctionEditor({
     return initial.slice(0, MAX_BRANCHES);
   });
 
+  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(detectTouchDevice);
+  const [keypadOpen, setKeypadOpen] = useState<boolean>(false);
+  const [activeKind, setActiveKind] = useState<MathFieldKind>('expr');
+
+  const activeFieldRef = useRef<MathFieldHandle | null>(null);
   const lastEmittedRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(pointer: coarse)');
+    const update = () => setIsTouchDevice(mq.matches);
+    mq.addEventListener?.('change', update);
+    return () => mq.removeEventListener?.('change', update);
+  }, []);
 
   // Sync visual piecewise editor only when expression changes externally (URL, preset, Expresión tab)
   useEffect(() => {
@@ -58,6 +115,15 @@ export function CustomFunctionEditor({
     }
   }, [expr]);
 
+  const handleActiveField = useCallback((handle: MathFieldHandle, kind: MathFieldKind) => {
+    activeFieldRef.current = handle;
+    setActiveKind(kind);
+  }, []);
+
+  const handleTouchFocus = useCallback(() => {
+    setKeypadOpen(true);
+  }, []);
+
   const emitBranches = (next: PiecewiseBranch[]) => {
     setBranches(next);
     const serialized = serializePiecewiseBranches(next);
@@ -68,7 +134,9 @@ export function CustomFunctionEditor({
   const handleSelectMode = (nextMode: EditorMode) => {
     if (nextMode === editorMode) return;
     setEditorMode(nextMode);
-    if (nextMode === 'piecewise' && !expr.trim().startsWith('{')) {
+    if (nextMode === 'expr') {
+      setActiveKind('expr');
+    } else if (!expr.trim().startsWith('{')) {
       const seed = parsePiecewiseBranches(expr);
       const bounded =
         seed.length >= MIN_BRANCHES
@@ -77,6 +145,22 @@ export function CustomFunctionEditor({
       emitBranches(bounded);
     }
   };
+
+  const handlePastePiecewise = useCallback(
+    (rawPiecewise: string) => {
+      const parsedBranches = parsePiecewiseBranches(rawPiecewise);
+      if (parsedBranches.length === 0) return;
+      const bounded =
+        parsedBranches.length >= MIN_BRANCHES
+          ? parsedBranches.slice(0, MAX_BRANCHES)
+          : [...parsedBranches, { exprText: '0', condText: 'else' }];
+      setEditorMode('piecewise');
+      lastEmittedRef.current = rawPiecewise;
+      setBranches(bounded);
+      onChangeExpr(rawPiecewise);
+    },
+    [onChangeExpr],
+  );
 
   const handleBranchChange = (
     index: number,
@@ -109,11 +193,24 @@ export function CustomFunctionEditor({
       setBranches(parsePiecewiseBranches(presetExpr).slice(0, MAX_BRANCHES));
     } else {
       lastEmittedRef.current = null;
+      setActiveKind('expr');
     }
     onChangeExpr(presetExpr);
   };
 
+  const detectedFamily = useMemo<DetectedFamilyTransform | null>(() => {
+    if (editorMode !== 'expr' || !parsed.ok) return null;
+    return detectBaseFamilyTransform(parsed.spec, { piAxisEnabled });
+  }, [editorMode, parsed, piAxisEnabled]);
+
+  const handleApplyDetected = () => {
+    if (!detectedFamily || !onApplyDetectedFamily) return;
+    setKeypadOpen(false);
+    onApplyDetectedFamily(detectedFamily);
+  };
+
   const visiblePresets = editorMode === 'expr' ? EXPR_PRESETS : PIECEWISE_PRESETS;
+  const quickKeys = editorMode === 'expr' ? EXPR_QUICK_KEYS : PIECEWISE_QUICK_KEYS;
 
   return (
     <div
@@ -157,33 +254,27 @@ export function CustomFunctionEditor({
       {editorMode === 'expr' ? (
         <div className="flex flex-col gap-1.5">
           <div
-            className={`flex items-center gap-1.5 rounded-md border bg-surface px-2 py-1.5 focus-within:ring-2 focus-within:ring-ink transition-colors duration-200 ${
+            className={`flex items-center gap-1.5 rounded-md border bg-surface px-2.5 py-2 min-h-[42px] focus-within:ring-2 focus-within:ring-ink transition-colors duration-200 ${
               parsed.ok ? 'border-hairline' : 'border-param-a'
             }`}
           >
             <span className="font-mono caption-3 text-ink-muted shrink-0 select-none">
               f(x) =
             </span>
-            <input
-              type="text"
-              data-testid="custom-expr-input"
-              aria-label="Expresión personalizada f(x)"
-              aria-invalid={!parsed.ok}
+            <MathInputField
               value={expr}
-              onChange={(e) => onChangeExpr(e.target.value)}
+              kind="expr"
+              testId="custom-expr-input"
+              ariaLabel="Expresión personalizada f(x)"
+              ariaInvalid={!parsed.ok}
               placeholder="sqrt(9 - x^2)"
-              spellCheck={false}
-              autoComplete="off"
-              className="w-full min-w-0 bg-transparent font-mono caption-3 text-ink placeholder:text-ink-muted/60 focus:outline-none"
+              isTouchDevice={isTouchDevice}
+              onChange={onChangeExpr}
+              onPastePiecewise={handlePastePiecewise}
+              onActiveField={handleActiveField}
+              onTouchFocus={handleTouchFocus}
             />
           </div>
-
-          <p className="caption-5 text-ink-muted leading-tight">
-            Usa <span className="font-mono">x</span>, <span className="font-mono">|x|</span>,{' '}
-            <span className="font-mono">√(x)</span>, <span className="font-mono">pi</span>,{' '}
-            <span className="font-mono">e</span>, <span className="font-mono">sin</span>,{' '}
-            <span className="font-mono">floor</span>…
-          </p>
         </div>
       ) : (
         <div className="flex flex-col gap-1.5">
@@ -192,29 +283,35 @@ export function CustomFunctionEditor({
               key={idx}
               className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1.5"
             >
-              <input
-                type="text"
-                data-testid={`piecewise-expr-${idx}`}
-                aria-label={`Expresión del tramo ${idx + 1}`}
-                value={branch.exprText}
-                onChange={(e) => handleBranchChange(idx, 'exprText', e.target.value)}
-                placeholder="x^2"
-                spellCheck={false}
-                autoComplete="off"
-                className="w-full min-w-0 rounded-md border border-hairline bg-surface px-2 py-1 font-mono caption-4 text-ink placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-ink"
-              />
+              <div className="rounded-md border border-hairline bg-surface px-2 py-1.5 min-h-[34px] flex items-center focus-within:ring-2 focus-within:ring-ink">
+                <MathInputField
+                  value={branch.exprText}
+                  kind="expr"
+                  compact
+                  testId={`piecewise-expr-${idx}`}
+                  ariaLabel={`Expresión del tramo ${idx + 1}`}
+                  placeholder="x^2"
+                  isTouchDevice={isTouchDevice}
+                  onChange={(next) => handleBranchChange(idx, 'exprText', next)}
+                  onActiveField={handleActiveField}
+                  onTouchFocus={handleTouchFocus}
+                />
+              </div>
               <span className="caption-5 text-ink-muted select-none">si</span>
-              <input
-                type="text"
-                data-testid={`piecewise-cond-${idx}`}
-                aria-label={`Condición del tramo ${idx + 1}`}
-                value={branch.condText}
-                onChange={(e) => handleBranchChange(idx, 'condText', e.target.value)}
-                placeholder="x < 0"
-                spellCheck={false}
-                autoComplete="off"
-                className="w-full min-w-0 rounded-md border border-hairline bg-surface px-2 py-1 font-mono caption-4 text-ink placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-ink"
-              />
+              <div className="rounded-md border border-hairline bg-surface px-2 py-1.5 min-h-[34px] flex items-center focus-within:ring-2 focus-within:ring-ink">
+                <MathInputField
+                  value={branch.condText}
+                  kind="cond"
+                  compact
+                  testId={`piecewise-cond-${idx}`}
+                  ariaLabel={`Condición del tramo ${idx + 1}`}
+                  placeholder="x < 0"
+                  isTouchDevice={isTouchDevice}
+                  onChange={(next) => handleBranchChange(idx, 'condText', next)}
+                  onActiveField={handleActiveField}
+                  onTouchFocus={handleTouchFocus}
+                />
+              </div>
               <Button
                 type="button"
                 variant="ghost"
@@ -231,8 +328,8 @@ export function CustomFunctionEditor({
 
           <div className="flex items-center justify-between gap-2 pt-0.5">
             <span className="caption-5 text-ink-muted">
-              Condiciones: <span className="font-mono">x &lt; 0</span>,{' '}
-              <span className="font-mono">-1 &lt;= x &lt;= 1</span>,{' '}
+              Usa <span className="font-mono">x &lt; 0</span>,{' '}
+              <span className="font-mono">-1 ≤ x ≤ 1</span>,{' '}
               <span className="font-mono">else</span>
             </span>
             <Button
@@ -248,6 +345,78 @@ export function CustomFunctionEditor({
               <span>Tramo</span>
             </Button>
           </div>
+        </div>
+      )}
+
+      {/* Hybrid inline quick-insert bar + floating keypad toggle */}
+      <div
+        role="toolbar"
+        aria-label="Símbolos matemáticos rápidos"
+        data-testid="math-quick-bar"
+        className="flex items-center gap-1"
+      >
+        <div className="grid grid-cols-6 gap-1 flex-1 min-w-0">
+          {quickKeys.map((key) => (
+            <button
+              key={key.id}
+              type="button"
+              data-testid={`quick-key-${key.id}`}
+              aria-label={key.ariaLabel}
+              onPointerDown={(e) => e.preventDefault()}
+              onClick={() =>
+                activeFieldRef.current?.insertSnippet(
+                  key.latex,
+                  key.fallbackText,
+                  key.fallbackBackOffset,
+                )
+              }
+              className="h-7 rounded-md border border-hairline bg-surface text-ink hover:bg-hover flex items-center justify-center font-mono caption-4 transition-colors duration-150 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            >
+              {key.katex ? (
+                <MathKatex latex={key.katex} className="text-xs leading-none" />
+              ) : (
+                <span className="leading-none">{key.label}</span>
+              )}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          data-testid="toggle-math-keypad"
+          aria-pressed={keypadOpen}
+          aria-label={keypadOpen ? 'Ocultar teclado matemático' : 'Mostrar teclado matemático'}
+          title={keypadOpen ? 'Ocultar teclado matemático' : 'Abrir teclado matemático'}
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={() => setKeypadOpen((prev) => !prev)}
+          className={`h-7 w-9 shrink-0 rounded-md border flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+            keypadOpen
+              ? 'border-ink bg-ink text-canvas'
+              : 'border-hairline bg-surface text-ink-muted hover:text-ink hover:bg-hover'
+          }`}
+        >
+          <Keyboard size={15} weight={keypadOpen ? 'bold' : 'regular'} aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Detected base family chip ("Cargar en sliders") */}
+      {detectedFamily && onApplyDetectedFamily && (
+        <div
+          data-testid="detected-family-banner"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-param-h/40 bg-param-h-soft px-2.5 py-1.5"
+        >
+          <span className="caption-5 text-ink min-w-0 leading-snug">
+            Equivale a <span className="font-mono font-semibold">{detectedFamily.summaryLabel}</span>
+          </span>
+          <button
+            type="button"
+            data-testid="btn-apply-detected-family"
+            onClick={handleApplyDetected}
+            className="inline-flex items-center gap-1 shrink-0 rounded-md border border-param-h bg-param-h px-2.5 py-1 caption-4 font-semibold text-canvas hover:opacity-90 transition-opacity duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          >
+            <SlidersHorizontal size={12} weight="bold" aria-hidden="true" />
+            <span>Cargar en sliders</span>
+          </button>
         </div>
       )}
 
@@ -286,6 +455,13 @@ export function CustomFunctionEditor({
           );
         })}
       </div>
+
+      <MathKeypadDock
+        open={keypadOpen}
+        activeKind={activeKind}
+        activeFieldRef={activeFieldRef}
+        onClose={() => setKeypadOpen(false)}
+      />
     </div>
   );
 }

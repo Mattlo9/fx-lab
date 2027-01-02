@@ -10,6 +10,7 @@ import {
   type BaseFnId,
   type BaseFunctionMeta,
   type CustomParseResult,
+  type DetectedFamilyTransform,
   type FunctionCategory,
 } from '@/math';
 import { CustomFunctionEditor } from './CustomFunctionEditor';
@@ -18,10 +19,11 @@ export interface FunctionSelectorProps {
   value: BaseFnId;
   onChange: (fn: BaseFnId) => void;
   functions?: readonly BaseFunctionMeta[];
-  hideCustom?: boolean;
   customExpr?: string;
   parsedCustom?: CustomParseResult;
+  piAxisEnabled?: boolean;
   onChangeCustomExpr?: (expr: string) => void;
+  onApplyDetectedFamily?: (match: DetectedFamilyTransform) => void;
 }
 
 const CUSTOM_CATEGORY_TAB: { id: FunctionCategory; label: string } = {
@@ -33,26 +35,23 @@ export function FunctionSelector({
   value,
   onChange,
   functions = BASE_FUNCTIONS,
-  hideCustom = false,
   customExpr,
   parsedCustom,
+  piAxisEnabled = true,
   onChangeCustomExpr,
+  onApplyDetectedFamily,
 }: FunctionSelectorProps) {
   const activeMeta = useMemo(() => getFunctionMeta(value), [value]);
-  const [activeCategory, setActiveCategory] = useState<FunctionCategory>(() =>
-    hideCustom && activeMeta.category === 'custom' ? 'algebraic' : activeMeta.category,
-  );
+  const [activeCategory, setActiveCategory] = useState<FunctionCategory>(activeMeta.category);
 
-  // Sync visible category automatically whenever value changes externally (URL, Challenge, etc.)
+  // Sync visible category automatically whenever value changes externally (URL, detected family, etc.)
   useEffect(() => {
-    setActiveCategory(
-      hideCustom && activeMeta.category === 'custom' ? 'algebraic' : activeMeta.category,
-    );
-  }, [value, activeMeta.category, hideCustom]);
+    setActiveCategory(activeMeta.category);
+  }, [value, activeMeta.category]);
 
   const categories = useMemo(
-    () => (hideCustom ? FUNCTION_CATEGORIES : [...FUNCTION_CATEGORIES, CUSTOM_CATEGORY_TAB]),
-    [hideCustom],
+    () => [...FUNCTION_CATEGORIES, CUSTOM_CATEGORY_TAB],
+    [],
   );
 
   const categoryFunctions = useMemo(
@@ -100,9 +99,7 @@ export function FunctionSelector({
       <div
         role="group"
         aria-label="Categoría de función"
-        className={`grid gap-0.5 rounded-lg border border-hairline bg-elevated p-0.5 ${
-          hideCustom ? 'grid-cols-3' : 'grid-cols-4'
-        }`}
+        className="grid grid-cols-4 gap-0.5 rounded-lg border border-hairline bg-elevated p-0.5"
       >
         {categories.map((category) => {
           const isSelected = activeCategory === category.id;
@@ -128,14 +125,16 @@ export function FunctionSelector({
       </div>
 
       {/* Category Content */}
-      {activeCategory === 'custom' && !hideCustom ? (
+      {activeCategory === 'custom' ? (
         customExpr !== undefined &&
         parsedCustom &&
         onChangeCustomExpr && (
           <CustomFunctionEditor
             expr={customExpr}
             parsed={parsedCustom}
+            piAxisEnabled={piAxisEnabled}
             onChangeExpr={onChangeCustomExpr}
+            onApplyDetectedFamily={onApplyDetectedFamily}
           />
         )
       ) : activeCategory === 'graphical' ? (

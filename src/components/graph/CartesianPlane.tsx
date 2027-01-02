@@ -31,12 +31,6 @@ import {
   segmentsToSvgPath,
 } from './graphMath';
 
-export interface TargetChallengeOverlay {
-  fn: BaseFnId;
-  params: TransformParams;
-  matched: boolean;
-}
-
 export interface CartesianPlaneProps {
   fn: BaseFnId;
   customSpec?: ParsedCustomFunction | null;
@@ -48,7 +42,6 @@ export interface CartesianPlaneProps {
   showSteps: boolean;
   witnessRows: WitnessPointRow[];
   hoveredWitnessIndex: number | null;
-  targetChallenge?: TargetChallengeOverlay | null;
   viewport: Viewport;
   isAtDefaultViewport: boolean;
   svgRefExternal?: React.RefObject<SVGSVGElement | null>;
@@ -77,7 +70,6 @@ export const CartesianPlane = memo(function CartesianPlane({
   showSteps,
   witnessRows,
   hoveredWitnessIndex,
-  targetChallenge = null,
   viewport,
   isAtDefaultViewport,
   svgRefExternal,
@@ -220,22 +212,6 @@ export const CartesianPlane = memo(function CartesianPlane({
   const transformedSample = useMemo(
     () => sampleFunction(fn, params, transform.visibleViewport, 400, piMode, customSpec),
     [fn, params, transform.visibleViewport, piMode, customSpec],
-  );
-
-  const targetSample = useMemo(() => {
-    if (!targetChallenge) return null;
-    return sampleFunction(
-      targetChallenge.fn,
-      targetChallenge.params,
-      transform.visibleViewport,
-      400,
-      piMode,
-    );
-  }, [targetChallenge, transform.visibleViewport, piMode]);
-
-  const targetPath = useMemo(
-    () => (targetSample ? segmentsToSvgPath(targetSample.segments, transform) : ''),
-    [targetSample, transform],
   );
 
   const constructionLayers = useMemo(() => {
@@ -508,23 +484,6 @@ export const CartesianPlane = memo(function CartesianPlane({
               aria-hidden="true"
             />
             <span className="caption-4 text-ink-muted font-mono">f(x)</span>
-          </div>
-        )}
-        {targetChallenge && (
-          <div className="flex items-center gap-1.5">
-            <span
-              className={`inline-block w-4 border-t-2 border-dashed ${
-                targetChallenge.matched ? 'border-param-k' : 'border-axis-line'
-              }`}
-              aria-hidden="true"
-            />
-            <span
-              className={`caption-4 ${
-                targetChallenge.matched ? 'text-param-k font-semibold' : 'text-ink-muted'
-              }`}
-            >
-              Meta
-            </span>
           </div>
         )}
         <div className="flex items-center gap-1.5">
@@ -855,52 +814,6 @@ export const CartesianPlane = memo(function CartesianPlane({
                 strokeLinejoin="round"
                 data-testid="ghost-curve"
               />
-            )}
-
-            {/* Target Challenge Curve + faint clue asymptotes (no numeric labels) */}
-            {targetChallenge && targetSample && (
-              <g className="pointer-events-none">
-                {targetSample.asymptotes.map((asym, idx) =>
-                  asym.axis === 'y' ? (
-                    <line
-                      key={`t-asym-y-${idx}`}
-                      x1={0}
-                      y1={transform.mathToPxY(asym.value)}
-                      x2={transform.width}
-                      y2={transform.mathToPxY(asym.value)}
-                      stroke={targetChallenge.matched ? 'var(--param-k)' : 'var(--axis-line)'}
-                      strokeWidth={1.25}
-                      strokeDasharray="3 5"
-                      strokeOpacity={0.45}
-                    />
-                  ) : (
-                    <line
-                      key={`t-asym-x-${idx}`}
-                      x1={transform.mathToPxX(asym.value)}
-                      y1={0}
-                      x2={transform.mathToPxX(asym.value)}
-                      y2={transform.height}
-                      stroke={targetChallenge.matched ? 'var(--param-k)' : 'var(--axis-line)'}
-                      strokeWidth={1.25}
-                      strokeDasharray="3 5"
-                      strokeOpacity={0.45}
-                    />
-                  ),
-                )}
-                {targetPath && (
-                  <path
-                    d={targetPath}
-                    fill="none"
-                    stroke={targetChallenge.matched ? 'var(--param-k)' : 'var(--axis-line)'}
-                    strokeWidth={targetChallenge.matched ? 3.5 : 2.5}
-                    strokeDasharray="6 4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeOpacity={targetChallenge.matched ? 0.9 : 0.85}
-                    data-testid="target-curve"
-                  />
-                )}
-              </g>
             )}
 
             {/* Intermediate Construction Step Curves */}

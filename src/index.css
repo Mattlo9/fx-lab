@@ -205,3 +205,40 @@
     transform: none !important;
   }
 }
+
+math-field {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--ink-primary);
+  width: 100%;
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.4;
+  padding: 0;
+  margin: 0;
+  --caret-color: var(--ink-primary);
+  --selection-background-color: color-mix(in srgb, var(--param-h) 25%, transparent);
+  --selection-color: var(--ink-primary);
+  --contains-highlight-background-color: transparent;
+  --placeholder-color: var(--ink-muted);
+  --text-font-family: var(--font-sans);
+  --smart-fence-color: var(--param-h);
+}
+
+math-field:focus-within {
+  outline: none;
+}
+
+math-field::part(virtual-keyboard-toggle),
+math-field::part(menu-toggle) {
+  display: none;
+}
+
+math-field::part(container) {
+  padding: 0;
+}
+
+math-field::part(content) {
+  padding: 0;
+}

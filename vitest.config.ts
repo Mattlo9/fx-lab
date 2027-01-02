@@ -5,9 +5,11 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-    },
+    alias: [
+      { find: '@', replacement: path.resolve(__dirname, './src') },
+      { find: /^mathlive\/fonts\.css$/, replacement: path.resolve(__dirname, './tests/mocks/mathlive.ts') },
+      { find: /^mathlive$/, replacement: path.resolve(__dirname, './tests/mocks/mathlive.ts') },
+    ],
   },
   test: {
     environment: 'jsdom',

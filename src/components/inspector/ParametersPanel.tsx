@@ -24,8 +24,6 @@ export interface ParametersPanelProps {
   piMode: boolean;
   advancedMode: boolean;
   equationForm?: EquationForm;
-  lockA?: boolean;
-  hideAdvanced?: boolean;
   onChangeParam: (key: ParamKey, value: number) => void;
   onChangeExpandedC?: (c: number) => void;
   onToggleAdvancedMode: () => void;
@@ -39,15 +37,13 @@ export function ParametersPanel({
   piMode,
   advancedMode,
   equationForm = 'factored',
-  lockA = false,
-  hideAdvanced = false,
   onChangeParam,
   onChangeExpandedC,
   onToggleAdvancedMode,
   onReset,
 }: ParametersPanelProps) {
   const showExpandedC =
-    advancedMode && !hideAdvanced && equationForm === 'expanded' && Boolean(onChangeExpandedC);
+    advancedMode && equationForm === 'expanded' && Boolean(onChangeExpandedC);
   const bIsZero = isZero(params.b);
   const expandedC = computeExpandedC(params.b, params.h);
   const hMax = piMode ? PI_H_BOUNDS.max : PARAM_BOUNDS.h.max;
@@ -93,12 +89,10 @@ export function ParametersPanel({
           step={PARAM_BOUNDS.a.step}
           accentVar="var(--param-a)"
           colorCoded={colorCoded}
-          disabled={lockA}
-          hintTag={lockA ? 'fijo en Nivel 1' : undefined}
           onChange={(next) => onChangeParam('a', next)}
         />
 
-        {advancedMode && !hideAdvanced && (
+        {advancedMode && (
           <ParameterSlider
             paramKey="b"
             symbol="b"
@@ -183,23 +177,21 @@ export function ParametersPanel({
         />
       </div>
 
-      {!hideAdvanced && (
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-hairline">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="caption-4 text-ink-muted">Modo avanzado</span>
-            <Badge variant="b" className="px-1.5 py-0 font-mono">
-              b
-            </Badge>
-          </div>
-
-          <Switch
-            checked={advancedMode}
-            onCheckedChange={onToggleAdvancedMode}
-            data-testid="toggle-advanced-mode"
-            aria-label="Activar modo avanzado con parámetro b"
-          />
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-hairline">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="caption-4 text-ink-muted">Modo avanzado</span>
+          <Badge variant="b" className="px-1.5 py-0 font-mono">
+            b
+          </Badge>
         </div>
-      )}
+
+        <Switch
+          checked={advancedMode}
+          onCheckedChange={onToggleAdvancedMode}
+          data-testid="toggle-advanced-mode"
+          aria-label="Activar modo avanzado con parámetro b"
+        />
+      </div>
     </section>
   );
 }
