@@ -2,14 +2,12 @@ import {
   Check,
   FileImage,
   FileSvg,
-  Flame,
   Link as LinkIcon,
   Moon,
   Sun,
 } from '@phosphor-icons/react';
 import { PopoverContent } from '@/components/ui/popover';
-import { getFunctionMeta, type BaseFnId, type ChallengeLevel, type ThemeMode } from '@/math';
-import type { LabMode } from '@/state/useLabState';
+import { getFunctionMeta, type BaseFnId, type ThemeMode } from '@/math';
 import type { TopBarActionsController } from './useTopBarActions';
 
 export interface ExportMenuContentProps {
@@ -144,11 +142,8 @@ export interface MobileNavDrawerProps {
   id: string;
   open: boolean;
   onClose: () => void;
-  mode: LabMode;
   theme: ThemeMode;
   fn: BaseFnId;
-  challengeLevel: ChallengeLevel;
-  challengeStreak: number;
   actions: TopBarActionsController;
   onToggleTheme: () => void;
 }
@@ -157,11 +152,8 @@ export function MobileNavDrawer({
   id,
   open,
   onClose,
-  mode,
   theme,
   fn,
-  challengeLevel,
-  challengeStreak,
   actions,
   onToggleTheme,
 }: MobileNavDrawerProps) {
@@ -197,26 +189,10 @@ export function MobileNavDrawer({
             className="rounded-xl border border-hairline bg-surface p-3 flex items-center justify-between gap-2 animate-nav-drawer-item"
             style={{ animationDelay: '0ms' }}
           >
-            <span className="caption-4 text-ink-muted">
-              {mode === 'explore' ? 'Modo Explorar' : 'Modo Desafío'}
+            <span className="caption-4 text-ink-muted">Función actual</span>
+            <span className="font-mono caption-3 text-ink tabular-nums">
+              f(x) = {getFunctionMeta(fn).plainSymbol}
             </span>
-            {mode === 'explore' ? (
-              <span className="font-mono caption-3 text-ink tabular-nums">
-                f(x) = {getFunctionMeta(fn).plainSymbol}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 font-mono caption-3 text-ink tabular-nums">
-                <Flame
-                  size={13}
-                  weight={challengeStreak > 0 ? 'fill' : 'regular'}
-                  className={challengeStreak > 0 ? 'text-param-a' : 'text-ink-muted'}
-                  aria-hidden="true"
-                />
-                <span>
-                  Nivel {challengeLevel} · Racha {challengeStreak}
-                </span>
-              </span>
-            )}
           </div>
 
           <button

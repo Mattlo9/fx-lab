@@ -19,7 +19,6 @@ export interface UrlLabSnapshot {
   showSteps: boolean;
   advancedMode: boolean;
   equationForm?: EquationForm;
-  mode?: 'explore' | 'challenge';
   customExpr?: string;
 }
 
@@ -93,11 +92,6 @@ export function parseLabUrlParams(search: string): Partial<UrlLabSnapshot> {
     result.advancedMode = adv;
   }
 
-  const modeRaw = urlParams.get('mode')?.trim().toLowerCase();
-  if (modeRaw === 'explore' || modeRaw === 'challenge') {
-    result.mode = modeRaw;
-  }
-
   const expr = sanitizeUrlExpr(urlParams.get('expr'));
   if (expr !== undefined) {
     result.customExpr = expr;
@@ -133,7 +127,6 @@ export function serializeLabUrlParams(
     showSteps,
     advancedMode,
     equationForm = 'factored',
-    mode = 'explore',
     customExpr,
   } = snapshot;
 
@@ -148,8 +141,7 @@ export function serializeLabUrlParams(
     piAxisEnabled &&
     !showSteps &&
     !advancedMode &&
-    equationForm === 'factored' &&
-    mode === 'explore';
+    equationForm === 'factored';
 
   if (!alwaysIncludeCore && isAllDefault) {
     return '';
@@ -187,9 +179,6 @@ export function serializeLabUrlParams(
   }
   if (equationForm === 'expanded') {
     q.set('form', 'expanded');
-  }
-  if (mode === 'challenge') {
-    q.set('mode', 'challenge');
   }
 
   return `?${q.toString()}`;

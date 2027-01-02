@@ -240,41 +240,14 @@ describe('App V2 Classroom lab', () => {
     expect(screen.getByRole('img', { name: 'g(x) = x^2' })).toBeInTheDocument();
   });
 
-  it('supports Challenge mode with progressive hints, level locking, and goal completion', () => {
+  it('does not render any Challenge mode controls anywhere in the lab', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByTestId('mode-challenge'));
-    expect(screen.getByTestId('challenge-panel')).toBeInTheDocument();
-    expect(screen.getByTestId('target-curve')).toBeInTheDocument();
-    expect(screen.getByTestId('level-tab-1')).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByTestId('param-badge-a')).toBeDisabled();
-    expect(screen.getByText('fijo en Nivel 1')).toBeInTheDocument();
-
-    // Progressive hints 1/2 -> 2/2
-    const hintBtn = screen.getByTestId('btn-hint');
-    fireEvent.click(hintBtn);
-    expect(screen.getByTestId('challenge-hint-box')).toHaveTextContent('Pista 1:');
-    expect(screen.getByTestId('challenge-hint-box')).not.toHaveTextContent('Pista 2:');
-
-    fireEvent.click(hintBtn);
-    expect(screen.getByTestId('challenge-hint-box')).toHaveTextContent('Pista 2:');
-    expect(hintBtn).toBeDisabled();
-
-    // Solve Level 1 challenge 1: quad with h = 2, k = -3
-    setParamViaBadge('h', '2');
-    setParamViaBadge('k', '-3');
-    expect(screen.getByTestId('challenge-status')).toHaveTextContent('Objetivo logrado');
-    expect(screen.getByTestId('challenge-streak')).toHaveTextContent('Racha 1');
-
-    // Switch to Level 2 (a unlocked) and Level 3 (1/x curated)
-    fireEvent.click(screen.getByTestId('level-tab-2'));
-    expect(screen.getByTestId('param-badge-a')).not.toBeDisabled();
-
-    fireEvent.click(screen.getByTestId('level-tab-3'));
-    expect(screen.getByRole('tab', { name: 'Racional' })).toHaveAttribute('aria-selected', 'true');
-
-    fireEvent.click(screen.getByTestId('btn-random-challenge'));
-    expect(screen.getByTestId('challenge-status')).toHaveTextContent('Iguala la curva Meta');
+    expect(screen.queryByTestId('mode-challenge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('mode-explore')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('challenge-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('target-curve')).not.toBeInTheDocument();
+    expect(screen.getByTestId('fn-category-custom')).toBeInTheDocument();
   });
 
   it('re-syncs FunctionSelector category when value changes externally within the same category', () => {
@@ -430,18 +403,7 @@ describe('App V2 Classroom lab', () => {
     expect(bridgeImg.getAttribute('aria-label')).toContain('\\pi');
   });
 
-  it('resets expanded form to factored when entering Challenge level 1', () => {
-    window.history.replaceState(null, '', '/?fn=quad&b=2&h=3&form=expanded');
-    render(<App />);
-
-    expect(screen.getByTestId('form-expanded')).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByTestId('mode-challenge'));
-    expect(screen.queryByTestId('form-expanded')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('param-badge-c')).not.toBeInTheDocument();
-    expect(screen.getByTestId('param-badge-h')).toBeInTheDocument();
-  });
-
-  it('supports Custom Precalculus functions, validation, presets, piecewise editor, expanded form, and challenge exit', () => {
+  it('supports Custom Precalculus functions, validation, presets, piecewise editor, and expanded form', () => {
     render(<App />);
 
     // Open custom function editor from 4th category tab
@@ -490,11 +452,6 @@ describe('App V2 Classroom lab', () => {
     // Add a branch and edit it bidirectionally
     fireEvent.click(screen.getByTestId('btn-add-branch'));
     expect(screen.getByTestId('piecewise-expr-2')).toBeInTheDocument();
-
-    // Enter challenge mode -> cleanly switches back to built-in function and hides custom category tab
-    fireEvent.click(screen.getByTestId('mode-challenge'));
-    expect(screen.queryByTestId('fn-category-custom')).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Cuadrática' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('hydrates custom function expression from URL query params', () => {
@@ -504,6 +461,65 @@ describe('App V2 Classroom lab', () => {
     expect(screen.getByTestId('fn-category-custom')).toHaveAttribute('aria-pressed', 'true');
     expect((screen.getByTestId('custom-expr-input') as HTMLInputElement).value).toBe('x^3 - 3x');
     expect(screen.getByRole('img', { name: 'g(x) = x^3 - 3x' })).toBeInTheDocument();
+  });
+
+  it('supports hybrid quick bar and floating GeoGebra-style keypad dock for expressions and conditions', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByTestId('fn-category-custom'));
+    const input = screen.getByTestId('custom-expr-input') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: 'x' } });
+
+    // Inline quick bar inserts ^2 cleanly
+    expect(screen.getByTestId('math-quick-bar')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('quick-key-pow-2'));
+    expect((screen.getByTestId('custom-expr-input') as HTMLInputElement).value).toBe('x^2');
+
+    // Keypad dock starts closed on desktop and opens via toggle button
+    expect(screen.queryByTestId('math-keypad-dock')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('toggle-math-keypad'));
+    expect(screen.getByTestId('math-keypad-dock')).toBeInTheDocument();
+
+    // Switch keypad tab to f(x) and insert sin()
+    fireEvent.click(screen.getByTestId('keypad-tab-fx'));
+    fireEvent.click(screen.getByTestId('keypad-key-sin'));
+    expect((screen.getByTestId('custom-expr-input') as HTMLInputElement).value).toContain('sin()');
+
+    // Switch to piecewise mode and focus a condition cell -> auto-selects <= >= tab
+    fireEvent.click(screen.getByTestId('custom-mode-piecewise'));
+    const cond0 = screen.getByTestId('piecewise-cond-0') as HTMLInputElement;
+    fireEvent.focus(cond0);
+    expect(screen.getByTestId('keypad-tab-rel')).toHaveAttribute('aria-selected', 'true');
+    fireEvent.click(screen.getByTestId('keypad-key-clear-rel'));
+    fireEvent.click(screen.getByTestId('keypad-key-x-rel'));
+    fireEvent.click(screen.getByTestId('keypad-key-le'));
+    fireEvent.click(screen.getByTestId('keypad-key-n2-rel'));
+    expect((screen.getByTestId('piecewise-cond-0') as HTMLInputElement).value).toBe('x<=2');
+
+    // Close keypad dock cleanly
+    fireEvent.click(screen.getByTestId('btn-close-keypad'));
+    expect(screen.queryByTestId('math-keypad-dock')).not.toBeInTheDocument();
+  });
+
+  it('detects a base family transform and loads it into sliders in expanded form', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByTestId('fn-category-custom'));
+    const input = screen.getByTestId('custom-expr-input') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '-2*sqrt(4 - 2x) + 3' } });
+
+    expect(screen.getByTestId('detected-family-banner')).toBeInTheDocument();
+    expect(screen.getByTestId('detected-family-banner')).toHaveTextContent('√x');
+
+    fireEvent.click(screen.getByTestId('btn-apply-detected-family'));
+
+    expect(screen.getByRole('tab', { name: 'Raíz cuadrada' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('param-badge-a')).toHaveTextContent('-2.0');
+    expect(screen.getByTestId('param-badge-b')).toHaveTextContent('-2.0');
+    expect(screen.getByTestId('param-badge-c')).toHaveTextContent('4.0');
+    expect(screen.getByTestId('param-badge-k')).toHaveTextContent('3.0');
+    expect(screen.getByTestId('form-expanded')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('algebraic-bridge')).toBeInTheDocument();
   });
 
   it('preserves trailing spaces and empty rows while editing piecewise branches', () => {
@@ -523,14 +539,5 @@ describe('App V2 Classroom lab', () => {
     fireEvent.change(cond1, { target: { value: '' } });
     expect(screen.getByTestId('piecewise-expr-1')).toBeInTheDocument();
     expect(screen.getByTestId('piecewise-cond-1')).toBeInTheDocument();
-  });
-
-  it('exits custom function cleanly when hydrating challenge mode from URL', () => {
-    window.history.replaceState(null, '', '/?fn=custom&mode=challenge&expr=sin(x)');
-    render(<App />);
-
-    expect(screen.getByTestId('challenge-panel')).toBeInTheDocument();
-    expect(screen.queryByTestId('fn-category-custom')).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Cuadrática' })).toHaveAttribute('aria-selected', 'true');
   });
 });

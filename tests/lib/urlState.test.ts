@@ -133,4 +133,11 @@ describe('urlState', () => {
     expect(sanitized.customExpr?.length).toBe(200);
     expect(sanitized.customExpr?.includes('\u0000')).toBe(false);
   });
+
+  it('ignores removed legacy mode=challenge URL parameter cleanly', () => {
+    const parsed = parseLabUrlParams('?fn=custom&mode=challenge&expr=sin(x)');
+    expect(parsed.fn).toBe('custom');
+    expect(parsed.customExpr).toBe('sin(x)');
+    expect('mode' in parsed).toBe(false);
+  });
 });

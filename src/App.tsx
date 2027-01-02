@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { ChallengePanel } from '@/components/challenge/ChallengePanel';
 import { CartesianPlane } from '@/components/graph/CartesianPlane';
 import { DomainRangeCard } from '@/components/inspector/DomainRangeCard';
 import { EquationCard } from '@/components/inspector/EquationCard';
@@ -44,15 +43,6 @@ export default function App() {
         : getWitnessPoints(lab.fn, lab.params, lab.isPiMode),
     [lab.fn, lab.params, lab.isPiMode, customSpec],
   );
-
-  const targetChallenge = useMemo(() => {
-    if (lab.mode !== 'challenge') return null;
-    return {
-      fn: lab.activeChallenge.fn,
-      params: lab.activeChallenge.target,
-      matched: lab.challengeResult.matched,
-    };
-  }, [lab.mode, lab.activeChallenge, lab.challengeResult.matched]);
 
   const handleCopyShareUrl = useCallback(async () => {
     const shareUrl = lab.getShareUrl();
@@ -107,10 +97,7 @@ export default function App() {
     exportGraphAsSvg(plotSvgRef.current, buildExportOptions(), `fx-lab-${lab.fn}.svg`);
   }, [buildExportOptions, lab.fn]);
 
-  const isChallengeMode = lab.mode === 'challenge';
-  const lockA = isChallengeMode && lab.challengeLevel === 1;
-  const hideAdvanced = isChallengeMode && lab.challengeLevel < 3;
-  const showFormToggle = !hideAdvanced && (lab.advancedMode || !isClose(lab.params.b, 1));
+  const showFormToggle = lab.advancedMode || !isClose(lab.params.b, 1);
 
   return (
     <TooltipProvider delayDuration={180}>
@@ -123,12 +110,8 @@ export default function App() {
         </a>
 
         <TopBar
-          mode={lab.mode}
           theme={lab.theme}
           fn={lab.fn}
-          challengeLevel={lab.challengeLevel}
-          challengeStreak={lab.challengeProgress.streak}
-          onSelectMode={lab.setMode}
           onToggleTheme={lab.toggleTheme}
           onCopyShareUrl={handleCopyShareUrl}
           onExportPng={handleExportPng}
@@ -152,7 +135,6 @@ export default function App() {
               showSteps={lab.showSteps}
               witnessRows={witnessRows}
               hoveredWitnessIndex={lab.hoveredWitnessIndex}
-              targetChallenge={targetChallenge}
               viewport={lab.viewport}
               isAtDefaultViewport={lab.isAtDefaultViewport}
               svgRefExternal={plotSvgRef}
@@ -171,20 +153,6 @@ export default function App() {
             aria-label="Inspector de transformaciones"
             className="lg:col-span-5 xl:col-span-4 min-h-0 flex flex-col gap-2.5 lg:overflow-y-auto"
           >
-            {isChallengeMode && (
-              <ChallengePanel
-                level={lab.challengeLevel}
-                challenge={lab.activeChallenge}
-                matched={lab.challengeResult.matched}
-                hintStage={lab.hintStage}
-                progress={lab.challengeProgress}
-                onSelectLevel={lab.setChallengeLevel}
-                onRevealHint={lab.revealNextHint}
-                onNextChallenge={lab.nextChallenge}
-                onRandomChallenge={lab.newRandomChallenge}
-              />
-            )}
-
             <EquationCard
               fn={lab.fn}
               customSpec={customSpec}
@@ -203,10 +171,11 @@ export default function App() {
                 value={lab.fn}
                 onChange={lab.setFn}
                 functions={BASE_FUNCTIONS}
-                hideCustom={isChallengeMode}
                 customExpr={lab.customExpr}
                 parsedCustom={lab.parsedCustom}
+                piAxisEnabled={lab.piAxisEnabled}
                 onChangeCustomExpr={lab.setCustomExpr}
+                onApplyDetectedFamily={lab.applyDetectedFamily}
               />
 
               <div className="border-t border-hairline pt-2.5">
@@ -217,8 +186,6 @@ export default function App() {
                   piMode={lab.isPiMode}
                   advancedMode={lab.advancedMode}
                   equationForm={lab.equationForm}
-                  lockA={lockA}
-                  hideAdvanced={hideAdvanced}
                   onChangeParam={lab.setParam}
                   onChangeExpandedC={lab.setExpandedC}
                   onToggleAdvancedMode={lab.toggleAdvancedMode}
@@ -235,16 +202,14 @@ export default function App() {
                 piMode={lab.isPiMode}
               />
 
-              {!isChallengeMode && (
-                <WitnessPointsTable
-                  params={lab.params}
-                  rows={witnessRows}
-                  colorCoded={lab.colorCoded}
-                  advancedMode={lab.advancedMode}
-                  hoveredIndex={lab.hoveredWitnessIndex}
-                  onHoverIndex={lab.setHoveredWitnessIndex}
-                />
-              )}
+              <WitnessPointsTable
+                params={lab.params}
+                rows={witnessRows}
+                colorCoded={lab.colorCoded}
+                advancedMode={lab.advancedMode}
+                hoveredIndex={lab.hoveredWitnessIndex}
+                onHoverIndex={lab.setHoveredWitnessIndex}
+              />
             </div>
           </aside>
         </main>

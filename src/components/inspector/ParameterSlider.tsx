@@ -52,7 +52,7 @@ export function ParameterSlider({
   hintTag,
   alwaysShowHint = false,
   disabled = false,
-  disabledReason = 'Bloqueado en este nivel',
+  disabledReason = 'Parámetro deshabilitado',
   onChange,
 }: ParameterSliderProps) {
   const [isEditing, setIsEditing] = useState(false);

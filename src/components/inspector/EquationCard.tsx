@@ -209,12 +209,12 @@ export function EquationCard({
         {customBaseLatex && (
           <div
             data-testid="custom-base-latex-line"
-            className="border-t border-hairline/70 pt-1 w-full flex justify-center overflow-x-auto"
+            className="border-t border-hairline/70 pt-1 pb-0.5 w-full flex justify-center overflow-x-auto overflow-y-hidden"
           >
             <MathKatex
               latex={customBaseLatex}
               ariaLabel={customBaseLatex}
-              className="text-xs text-ink-muted"
+              className="text-sm text-ink/85"
             />
           </div>
         )}
@@ -223,7 +223,7 @@ export function EquationCard({
       {bridgeLatex && (
         <div
           data-testid="algebraic-bridge"
-          className="rounded-md border border-hairline/80 bg-elevated/90 px-2.5 py-1.5 flex items-center justify-center overflow-x-auto"
+          className="rounded-md border border-hairline/80 bg-elevated/90 px-2.5 py-1.5 flex items-center justify-center overflow-x-auto overflow-y-hidden"
         >
           <MathKatex
             latex={bridgeLatex}

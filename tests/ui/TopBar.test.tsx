@@ -9,8 +9,7 @@ describe('TopBar', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  it('renders full-bleed framed bar with f(x) monogram and without visible fx lab wordmark', async () => {
-    const onSelectMode = vi.fn();
+  it('renders full-bleed framed bar with f(x) monogram and without Challenge or wordmark', async () => {
     const onToggleTheme = vi.fn();
     const onCopyShareUrl = vi.fn().mockResolvedValue(true);
     const onExportPng = vi.fn().mockResolvedValue(undefined);
@@ -19,12 +18,8 @@ describe('TopBar', () => {
     const { rerender } = render(
       <TooltipProvider delayDuration={0}>
         <TopBar
-          mode="explore"
           theme="light"
           fn="quad"
-          challengeLevel={1}
-          challengeStreak={2}
-          onSelectMode={onSelectMode}
           onToggleTheme={onToggleTheme}
           onCopyShareUrl={onCopyShareUrl}
           onExportPng={onExportPng}
@@ -39,14 +34,9 @@ describe('TopBar', () => {
     expect(within(header as HTMLElement).getByLabelText('fx lab')).toHaveTextContent('f(x)');
     expect(within(header as HTMLElement).queryByText('fx lab')).not.toBeInTheDocument();
 
-    const modeNav = screen.getByRole('tablist', { name: 'Modo de laboratorio' });
-    const exploreTab = within(modeNav).getByTestId('mode-explore');
-    const challengeTab = within(modeNav).getByTestId('mode-challenge');
-    expect(exploreTab).toHaveAttribute('aria-selected', 'true');
-    expect(challengeTab).toHaveAttribute('aria-selected', 'false');
-
-    fireEvent.click(challengeTab);
-    expect(onSelectMode).toHaveBeenCalledWith('challenge');
+    expect(screen.queryByTestId('mode-challenge')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('mode-explore')).not.toBeInTheDocument();
+    expect(screen.queryByText('Desafío')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('btn-share'));
     expect(onCopyShareUrl).toHaveBeenCalledTimes(1);
@@ -72,12 +62,8 @@ describe('TopBar', () => {
     rerender(
       <TooltipProvider delayDuration={0}>
         <TopBar
-          mode="challenge"
           theme="dark"
           fn="sin"
-          challengeLevel={2}
-          challengeStreak={4}
-          onSelectMode={onSelectMode}
           onToggleTheme={onToggleTheme}
           onCopyShareUrl={onCopyShareUrl}
           onExportPng={onExportPng}
@@ -86,7 +72,6 @@ describe('TopBar', () => {
       </TooltipProvider>,
     );
 
-    expect(screen.getByTestId('mode-challenge')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('button', { name: 'Activar modo claro' })).toBeInTheDocument();
 
     expect(screen.queryByRole('dialog', { name: 'Menú de acciones' })).not.toBeInTheDocument();
@@ -95,6 +80,8 @@ describe('TopBar', () => {
     const dialog = screen.getByRole('dialog', { name: 'Menú de acciones' });
     expect(within(dialog).getByLabelText('fx lab')).toHaveTextContent('f(x)');
     expect(within(dialog).queryByText('fx lab')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Función actual')).toBeInTheDocument();
+    expect(within(dialog).getByText('f(x) = sin(x)')).toBeInTheDocument();
     expect(within(dialog).getByTestId('mobile-btn-share')).toBeInTheDocument();
     expect(within(dialog).getByTestId('mobile-export-png-3x')).toBeInTheDocument();
     expect(within(dialog).getByTestId('mobile-export-svg')).toBeInTheDocument();
