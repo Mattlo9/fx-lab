@@ -1,15 +1,10 @@
 import { useCallback, useMemo, useRef } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { CartesianPlane } from '@/components/graph/CartesianPlane';
-import { DomainRangeCard } from '@/components/inspector/DomainRangeCard';
-import { EquationCard } from '@/components/inspector/EquationCard';
-import { FunctionSelector } from '@/components/inspector/FunctionSelector';
-import { ParametersPanel } from '@/components/inspector/ParametersPanel';
-import { WitnessPointsTable } from '@/components/inspector/WitnessPointsTable';
+import { InspectorPanel } from '@/components/inspector/InspectorPanel';
 import { TopBar } from '@/components/layout/TopBar';
 import { exportGraphAsPng, exportGraphAsSvg } from '@/lib/exportGraph';
 import {
-  BASE_FUNCTIONS,
   customSpecToPlainUnicode,
   describeTransformations,
   formatEquationPlainUnicode,
@@ -148,69 +143,38 @@ export default function App() {
             />
           </div>
 
-          {/* Right: Compact Inspector Panel */}
+          {/* Right: Tabbed Flow Inspector Panel */}
           <aside
             aria-label="Inspector de transformaciones"
-            className="lg:col-span-5 xl:col-span-4 min-h-0 flex flex-col gap-2.5 lg:overflow-y-auto"
+            className="lg:col-span-5 xl:col-span-4 min-h-0 flex flex-col"
           >
-            <EquationCard
+            <InspectorPanel
               fn={lab.fn}
+              customExpr={lab.customExpr}
+              parsedCustom={lab.parsedCustom}
               customSpec={customSpec}
               params={lab.params}
               colorCoded={lab.colorCoded}
               theme={lab.theme}
+              piAxisEnabled={lab.piAxisEnabled}
               piMode={lab.isPiMode}
+              advancedMode={lab.advancedMode}
               equationForm={lab.equationForm}
               showFormToggle={showFormToggle}
+              isAtDefaultParams={lab.isAtDefaultParams}
+              witnessRows={witnessRows}
+              hoveredWitnessIndex={lab.hoveredWitnessIndex}
+              onChangeFn={lab.setFn}
+              onChangeCustomExpr={lab.setCustomExpr}
+              onApplyDetectedFamily={lab.applyDetectedFamily}
+              onChangeParam={lab.setParam}
+              onChangeExpandedC={lab.setExpandedC}
               onChangeEquationForm={lab.setEquationForm}
               onToggleColorCoded={lab.toggleColorCoded}
+              onToggleAdvancedMode={lab.toggleAdvancedMode}
+              onResetParams={lab.resetParams}
+              onHoverWitnessIndex={lab.setHoveredWitnessIndex}
             />
-
-            <div className="rounded-xl border border-hairline bg-surface p-3 flex flex-col gap-2.5">
-              <FunctionSelector
-                value={lab.fn}
-                onChange={lab.setFn}
-                functions={BASE_FUNCTIONS}
-                customExpr={lab.customExpr}
-                parsedCustom={lab.parsedCustom}
-                piAxisEnabled={lab.piAxisEnabled}
-                onChangeCustomExpr={lab.setCustomExpr}
-                onApplyDetectedFamily={lab.applyDetectedFamily}
-              />
-
-              <div className="border-t border-hairline pt-2.5">
-                <ParametersPanel
-                  params={lab.params}
-                  isAtDefaultParams={lab.isAtDefaultParams}
-                  colorCoded={lab.colorCoded}
-                  piMode={lab.isPiMode}
-                  advancedMode={lab.advancedMode}
-                  equationForm={lab.equationForm}
-                  onChangeParam={lab.setParam}
-                  onChangeExpandedC={lab.setExpandedC}
-                  onToggleAdvancedMode={lab.toggleAdvancedMode}
-                  onReset={lab.resetParams}
-                />
-              </div>
-
-              <DomainRangeCard
-                fn={lab.fn}
-                customSpec={customSpec}
-                params={lab.params}
-                colorCoded={lab.colorCoded}
-                theme={lab.theme}
-                piMode={lab.isPiMode}
-              />
-
-              <WitnessPointsTable
-                params={lab.params}
-                rows={witnessRows}
-                colorCoded={lab.colorCoded}
-                advancedMode={lab.advancedMode}
-                hoveredIndex={lab.hoveredWitnessIndex}
-                onHoverIndex={lab.setHoveredWitnessIndex}
-              />
-            </div>
           </aside>
         </main>
       </div>

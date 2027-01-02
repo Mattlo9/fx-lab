@@ -28,6 +28,7 @@ export interface EquationCardProps {
   piMode: boolean;
   equationForm?: EquationForm;
   showFormToggle?: boolean;
+  embedded?: boolean;
   onChangeEquationForm?: (form: EquationForm) => void;
   onToggleColorCoded: () => void;
 }
@@ -41,6 +42,7 @@ export function EquationCard({
   piMode,
   equationForm = 'factored',
   showFormToggle = false,
+  embedded = false,
   onChangeEquationForm,
   onToggleColorCoded,
 }: EquationCardProps) {
@@ -109,7 +111,11 @@ export function EquationCard({
     <section
       aria-label="Ecuación viva"
       data-testid="equation-card"
-      className="rounded-xl border border-hairline bg-surface p-2.5 flex flex-col gap-1.5 shrink-0"
+      className={
+        embedded
+          ? 'bg-surface border-b border-hairline px-3.5 pt-3 pb-2.5 flex flex-col gap-1.5 shrink-0'
+          : 'rounded-xl border border-hairline bg-surface p-3 flex flex-col gap-1.5 shrink-0'
+      }
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
@@ -199,7 +205,7 @@ export function EquationCard({
         </div>
       </div>
 
-      <div className="rounded-lg border border-hairline bg-elevated px-3.5 py-2.5 min-h-[60px] flex flex-col items-center justify-center gap-1 overflow-x-auto overflow-y-hidden">
+      <div className="px-2 py-1.5 min-h-[52px] flex flex-col items-center justify-center gap-1 overflow-x-auto overflow-y-hidden">
         <MathKatex
           latex={equationLatex}
           displayMode
@@ -223,7 +229,7 @@ export function EquationCard({
       {bridgeLatex && (
         <div
           data-testid="algebraic-bridge"
-          className="rounded-md border border-hairline/80 bg-elevated/90 px-2.5 py-1.5 flex items-center justify-center overflow-x-auto overflow-y-hidden"
+          className="rounded-md border border-hairline/60 bg-elevated/90 px-2.5 py-1 flex items-center justify-center overflow-x-auto overflow-y-hidden"
         >
           <MathKatex
             latex={bridgeLatex}

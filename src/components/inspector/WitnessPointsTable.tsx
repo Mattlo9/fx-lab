@@ -40,7 +40,7 @@ export function WitnessPointsTable({
     <article
       aria-label={`Tabla de ${rows.length} puntos testigo`}
       data-testid="witness-points-table"
-      className="rounded-lg border border-hairline bg-elevated p-2.5 flex flex-col gap-1.5"
+      className="flex flex-col gap-2"
     >
       <header className="flex items-center justify-between gap-2">
         <h2 className="title-4 text-ink">Puntos testigo</h2>
@@ -49,7 +49,7 @@ export function WitnessPointsTable({
         </span>
       </header>
 
-      <div className="flex flex-col gap-1">
+      <div className="rounded-lg bg-surface p-1.5 flex flex-col gap-0.5">
         {rows.map((row, index) => {
           const isActive = hoveredIndex === index;
           return (
@@ -61,10 +61,10 @@ export function WitnessPointsTable({
               onMouseLeave={() => onHoverIndex(null)}
               onFocus={() => onHoverIndex(index)}
               onBlur={() => onHoverIndex(null)}
-              className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-md border px-2.5 py-1 font-mono caption-4 tabular-nums transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink cursor-pointer ${
+              className={`grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-md px-2.5 py-1.5 font-mono caption-4 tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink cursor-pointer ${
                 isActive
-                  ? 'border-hairline bg-hover text-ink'
-                  : 'border-transparent bg-surface/60 text-ink-muted hover:border-hairline hover:bg-hover'
+                  ? 'bg-elevated text-ink shadow-2xs'
+                  : 'bg-transparent text-ink-muted hover:bg-elevated hover:text-ink'
               }`}
             >
               <span className="text-left">
