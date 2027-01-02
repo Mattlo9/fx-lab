@@ -215,23 +215,23 @@ export function CustomFunctionEditor({
   return (
     <div
       data-testid="custom-function-editor"
-      className="rounded-lg border border-hairline bg-elevated p-2.5 flex flex-col gap-2"
+      className="flex flex-col gap-3"
     >
       {/* Mini mode switch: Expresión | A trozos */}
       <div
         role="group"
         aria-label="Tipo de función personalizada"
-        className="grid grid-cols-2 gap-0.5 rounded-md border border-hairline bg-surface p-0.5"
+        className="inline-flex self-start items-center gap-0.5 rounded-md bg-surface p-0.5"
       >
         <button
           type="button"
           data-testid="custom-mode-expr"
           aria-pressed={editorMode === 'expr'}
           onClick={() => handleSelectMode('expr')}
-          className={`rounded px-2 py-1 caption-4 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+          className={`rounded px-3 py-1 caption-4 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
             editorMode === 'expr'
-              ? 'bg-elevated text-ink border border-hairline font-semibold'
-              : 'bg-transparent text-ink-muted border border-transparent hover:text-ink'
+              ? 'bg-elevated text-ink font-semibold shadow-2xs'
+              : 'bg-transparent text-ink-muted hover:text-ink'
           }`}
         >
           Expresión
@@ -241,10 +241,10 @@ export function CustomFunctionEditor({
           data-testid="custom-mode-piecewise"
           aria-pressed={editorMode === 'piecewise'}
           onClick={() => handleSelectMode('piecewise')}
-          className={`rounded px-2 py-1 caption-4 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+          className={`rounded px-3 py-1 caption-4 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
             editorMode === 'piecewise'
-              ? 'bg-elevated text-ink border border-hairline font-semibold'
-              : 'bg-transparent text-ink-muted border border-transparent hover:text-ink'
+              ? 'bg-elevated text-ink font-semibold shadow-2xs'
+              : 'bg-transparent text-ink-muted hover:text-ink'
           }`}
         >
           A trozos
@@ -254,7 +254,7 @@ export function CustomFunctionEditor({
       {editorMode === 'expr' ? (
         <div className="flex flex-col gap-1.5">
           <div
-            className={`flex items-center gap-1.5 rounded-md border bg-surface px-2.5 py-2 min-h-[42px] focus-within:ring-2 focus-within:ring-ink transition-colors duration-200 ${
+            className={`flex items-center gap-1.5 rounded-lg border bg-surface px-3 py-2 min-h-[44px] focus-within:ring-2 focus-within:ring-ink transition-colors duration-200 ${
               parsed.ok ? 'border-hairline' : 'border-param-a'
             }`}
           >
@@ -370,7 +370,7 @@ export function CustomFunctionEditor({
                   key.fallbackBackOffset,
                 )
               }
-              className="h-7 rounded-md border border-hairline bg-surface text-ink hover:bg-hover flex items-center justify-center font-mono caption-4 transition-colors duration-150 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="h-8 rounded-md bg-surface text-ink hover:bg-hover flex items-center justify-center font-mono caption-4 transition-colors duration-150 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             >
               {key.katex ? (
                 <MathKatex latex={key.katex} className="text-xs leading-none" />
@@ -389,10 +389,10 @@ export function CustomFunctionEditor({
           title={keypadOpen ? 'Ocultar teclado matemático' : 'Abrir teclado matemático'}
           onPointerDown={(e) => e.preventDefault()}
           onClick={() => setKeypadOpen((prev) => !prev)}
-          className={`h-7 w-9 shrink-0 rounded-md border flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+          className={`h-8 w-9 shrink-0 rounded-md flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
             keypadOpen
-              ? 'border-ink bg-ink text-canvas'
-              : 'border-hairline bg-surface text-ink-muted hover:text-ink hover:bg-hover'
+              ? 'bg-ink text-canvas'
+              : 'bg-surface text-ink-muted hover:text-ink hover:bg-hover'
           }`}
         >
           <Keyboard size={15} weight={keypadOpen ? 'bold' : 'regular'} aria-hidden="true" />
@@ -431,29 +431,32 @@ export function CustomFunctionEditor({
       )}
 
       {/* Preset chips */}
-      <div
-        aria-label="Ejemplos clásicos de precálculo"
-        className="flex flex-wrap gap-1 pt-0.5"
-      >
-        {visiblePresets.map((preset) => {
-          const isActive = expr.trim() === preset.expr;
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              title={preset.description}
-              data-testid={`custom-preset-${preset.id}`}
-              onClick={() => handlePickPreset(preset.expr, preset.category)}
-              className={`rounded-md border px-2 py-0.5 caption-5 transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
-                isActive
-                  ? 'border-ink bg-ink text-canvas font-medium'
-                  : 'border-hairline bg-surface text-ink-muted hover:bg-hover hover:text-ink'
-              }`}
-            >
-              {preset.label}
-            </button>
-          );
-        })}
+      <div className="flex flex-col gap-1.5">
+        <span className="caption-4 text-ink-muted">Ejemplos clásicos</span>
+        <div
+          aria-label="Ejemplos clásicos de precálculo"
+          className="grid grid-cols-2 gap-1.5"
+        >
+          {visiblePresets.map((preset) => {
+            const isActive = expr.trim() === preset.expr;
+            return (
+              <button
+                key={preset.id}
+                type="button"
+                title={preset.description}
+                data-testid={`custom-preset-${preset.id}`}
+                onClick={() => handlePickPreset(preset.expr, preset.category)}
+                className={`rounded-md px-2.5 py-1.5 text-left caption-4 truncate transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+                  isActive
+                    ? 'bg-ink text-canvas font-medium'
+                    : 'bg-surface text-ink hover:bg-hover'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <MathKeypadDock

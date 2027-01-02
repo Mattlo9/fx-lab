@@ -77,7 +77,7 @@ export function ParametersPanel({
         </Tooltip>
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2.5">
         <ParameterSlider
           paramKey="a"
           symbol="a"
@@ -177,7 +177,7 @@ export function ParametersPanel({
         />
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-2 border-t border-hairline">
+      <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-hairline">
         <div className="flex items-center gap-2 min-w-0">
           <span className="caption-4 text-ink-muted">Modo avanzado</span>
           <Badge variant="b" className="px-1.5 py-0 font-mono">

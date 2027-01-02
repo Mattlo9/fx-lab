@@ -99,7 +99,7 @@ export function FunctionSelector({
       <div
         role="group"
         aria-label="Categoría de función"
-        className="grid grid-cols-4 gap-0.5 rounded-lg border border-hairline bg-elevated p-0.5"
+        className="grid grid-cols-4 gap-1 rounded-lg bg-surface p-1"
       >
         {categories.map((category) => {
           const isSelected = activeCategory === category.id;
@@ -112,10 +112,10 @@ export function FunctionSelector({
               }
               aria-pressed={isSelected}
               onClick={() => handleSelectCategory(category.id)}
-              className={`rounded-md px-1 py-1 text-[11px] sm:caption-4 whitespace-nowrap transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink truncate ${
+              className={`rounded-md border px-1 py-1.5 text-[11px] sm:caption-4 whitespace-nowrap transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink truncate ${
                 isSelected
-                  ? 'bg-ink text-canvas font-semibold'
-                  : 'text-ink-muted hover:text-ink hover:bg-hover'
+                  ? 'border-hairline/70 bg-elevated text-ink font-semibold shadow-2xs'
+                  : 'border-transparent text-ink-muted hover:text-ink'
               }`}
             >
               {category.label}
@@ -140,7 +140,7 @@ export function FunctionSelector({
       ) : activeCategory === 'graphical' ? (
         <div
           data-testid="poly-reference-card"
-          className="rounded-lg border border-hairline bg-elevated px-2.5 py-2 flex flex-col gap-1"
+          className="rounded-lg bg-surface px-3 py-2.5 flex flex-col gap-1"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="caption-3 text-ink flex items-center gap-1.5">
@@ -157,7 +157,7 @@ export function FunctionSelector({
         <Tabs value={value} onValueChange={(next) => onChange(next as BaseFnId)}>
           <TabsList
             aria-label="Selector de función base"
-            className={`grid w-full bg-elevated gap-0.5 p-0.5 ${gridColsClass}`}
+            className={`grid w-full border-transparent bg-surface gap-1 p-1 ${gridColsClass}`}
           >
             {categoryFunctions.map((item, idx) => {
               const spanClass = isSevenLayout ? (idx < 4 ? 'col-span-3' : 'col-span-4') : '';
@@ -167,7 +167,7 @@ export function FunctionSelector({
                   value={item.id}
                   aria-label={item.nameEs}
                   title={item.nameEs}
-                  className={`px-1.5 py-1.5 min-h-[34px] ${spanClass}`}
+                  className={`px-1.5 py-1.5 min-h-[38px] rounded-md data-[state=active]:border-ink data-[state=active]:bg-ink data-[state=active]:text-canvas ${spanClass}`}
                 >
                   <MathKatex latex={item.labelLatex} className="text-sm" />
                 </TabsTrigger>

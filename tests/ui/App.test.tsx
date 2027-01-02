@@ -3,11 +3,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { FunctionSelector } from '@/components/inspector/FunctionSelector';
 
-function selectCategory(categoryId: 'algebraic' | 'transcendental' | 'graphical') {
+function openInspectorTab(tab: 'transform' | 'function' | 'analysis') {
+  fireEvent.click(screen.getByTestId(`inspector-tab-${tab}`));
+}
+
+function selectCategory(categoryId: 'algebraic' | 'transcendental' | 'graphical' | 'custom') {
+  if (!screen.queryByTestId(`fn-category-${categoryId}`) && screen.queryByTestId('inspector-tab-function')) {
+    openInspectorTab('function');
+  }
   fireEvent.click(screen.getByTestId(`fn-category-${categoryId}`));
 }
 
 function selectFunctionTab(name: string) {
+  if (screen.queryByTestId('inspector-tab-function') && !screen.queryByTestId('fn-category-algebraic')) {
+    openInspectorTab('function');
+  }
   const existing = screen.queryByRole('tab', { name });
   if (!existing) {
     if (
@@ -30,6 +40,9 @@ function selectFunctionTab(name: string) {
 }
 
 function setParamViaBadge(paramKey: 'a' | 'b' | 'h' | 'k' | 'c', value: string) {
+  if (!screen.queryByTestId(`param-badge-${paramKey}`) && screen.queryByTestId('inspector-tab-transform')) {
+    openInspectorTab('transform');
+  }
   fireEvent.click(screen.getByTestId(`param-badge-${paramKey}`));
   const input = screen.getByTestId(`param-input-${paramKey}`);
   fireEvent.change(input, { target: { value } });
@@ -44,17 +57,21 @@ describe('App V2 Classroom lab', () => {
   it('renders categorized function selector (7 algebraic, 7 transcendental, 1 polygonal) and default quadratic equation', () => {
     render(<App />);
 
-    const fnList = screen.getByRole('tablist', { name: 'Selector de función base' });
-    expect(within(fnList).getAllByRole('tab')).toHaveLength(7);
-    expect(screen.getByTestId('fn-category-algebraic')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('inspector-tab-transform')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('active-fn-name')).toHaveTextContent('Cuadrática');
-    expect(screen.getByRole('tab', { name: 'Cuadrática' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('img', { name: 'g(x) = x^2' })).toBeInTheDocument();
     expect(screen.getByTestId('natural-language-summary')).toHaveTextContent(
       'Función base sin transformaciones activas.',
     );
     expect(screen.getByTestId('ghost-curve')).toBeInTheDocument();
     expect(screen.getByTestId('transformed-curve')).toBeInTheDocument();
+
+    openInspectorTab('function');
+    const fnList = screen.getByRole('tablist', { name: 'Selector de función base' });
+    expect(within(fnList).getAllByRole('tab')).toHaveLength(7);
+    expect(screen.getByTestId('fn-category-algebraic')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('active-fn-name')).toHaveTextContent('Cuadrática');
+    expect(screen.getByRole('tab', { name: 'Cuadrática' })).toHaveAttribute('aria-selected', 'true');
 
     selectCategory('transcendental');
     const transList = screen.getByRole('tablist', { name: 'Selector de función base' });
@@ -64,6 +81,8 @@ describe('App V2 Classroom lab', () => {
     expect(screen.getByTestId('poly-reference-card')).toBeInTheDocument();
     expect(screen.getByTestId('active-fn-name')).toHaveTextContent('Poligonal');
     expect(screen.getByRole('img', { name: 'g(x) = f(x)' })).toBeInTheDocument();
+
+    openInspectorTab('analysis');
     const witnessTable = screen.getByTestId('witness-points-table');
     expect(within(witnessTable).getAllByRole('button')).toHaveLength(5);
   });
@@ -124,6 +143,7 @@ describe('App V2 Classroom lab', () => {
     expect(screen.getByTestId('asymptote-x')).toBeInTheDocument();
     expect(screen.queryByTestId('asymptote-y')).not.toBeInTheDocument();
 
+    openInspectorTab('transform');
     const domCard = screen.getByTestId('domain-range-card');
     expect(within(domCard).getByRole('img', { name: /Dominio:.*0.*\\infty/ })).toBeInTheDocument();
   });
@@ -167,6 +187,7 @@ describe('App V2 Classroom lab', () => {
     render(<App />);
 
     selectFunctionTab('Raíz cuadrada');
+    openInspectorTab('transform');
     expect(screen.queryByTestId('param-badge-b')).not.toBeInTheDocument();
 
     const advSwitch = screen.getByTestId('toggle-advanced-mode');
@@ -189,14 +210,17 @@ describe('App V2 Classroom lab', () => {
     window.history.replaceState(null, '', '/?fn=ln&a=2&h=1&k=3&steps=1');
     render(<App />);
 
-    expect(screen.getByTestId('fn-category-transcendental')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('tab', { name: 'Logaritmo natural' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('active-fn-name')).toHaveTextContent('Logaritmo natural');
     expect(screen.getByTestId('param-badge-a')).toHaveTextContent('2.0');
     expect(screen.getByTestId('param-badge-h')).toHaveTextContent('1.0');
     expect(screen.getByTestId('param-badge-k')).toHaveTextContent('3.0');
     expect(screen.getByTestId('toggle-steps')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('step-curve-horizontal')).toBeInTheDocument();
     expect(screen.getByTestId('anchor-vector')).toBeInTheDocument();
+
+    openInspectorTab('function');
+    expect(screen.getByTestId('fn-category-transcendental')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('tab', { name: 'Logaritmo natural' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('opens the export popover showing PNG 3x and SVG options', () => {
@@ -210,6 +234,7 @@ describe('App V2 Classroom lab', () => {
   it('renders 3 interactive witness points and highlights the hovered point on the plane', () => {
     render(<App />);
 
+    openInspectorTab('analysis');
     const table = screen.getByTestId('witness-points-table');
     expect(within(table).getAllByRole('button')).toHaveLength(3);
     expect(screen.queryByTestId('witness-highlight')).not.toBeInTheDocument();
@@ -247,6 +272,7 @@ describe('App V2 Classroom lab', () => {
     expect(screen.queryByTestId('mode-explore')).not.toBeInTheDocument();
     expect(screen.queryByTestId('challenge-panel')).not.toBeInTheDocument();
     expect(screen.queryByTestId('target-curve')).not.toBeInTheDocument();
+    openInspectorTab('function');
     expect(screen.getByTestId('fn-category-custom')).toBeInTheDocument();
   });
 
@@ -391,7 +417,6 @@ describe('App V2 Classroom lab', () => {
     window.history.replaceState(null, '', '/?fn=sin&b=2&h=pi/2&form=expanded');
     render(<App />);
 
-    expect(screen.getByRole('tab', { name: 'Seno' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('form-expanded')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('param-badge-c')).toHaveTextContent('-π');
     expect(screen.getByText('h = π/2')).toBeInTheDocument();
@@ -401,13 +426,16 @@ describe('App V2 Classroom lab', () => {
 
     const bridgeImg = within(screen.getByTestId('algebraic-bridge')).getByRole('img');
     expect(bridgeImg.getAttribute('aria-label')).toContain('\\pi');
+
+    openInspectorTab('function');
+    expect(screen.getByRole('tab', { name: 'Seno' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('supports Custom Precalculus functions, validation, presets, piecewise editor, and expanded form', () => {
     render(<App />);
 
-    // Open custom function editor from 4th category tab
-    fireEvent.click(screen.getByTestId('fn-category-custom'));
+    // Open custom function editor from 4th category tab inside Función
+    selectCategory('custom');
     expect(screen.getByTestId('fn-category-custom')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('custom-function-editor')).toBeInTheDocument();
     const input = screen.getByTestId('custom-expr-input') as HTMLInputElement;
@@ -426,6 +454,7 @@ describe('App V2 Classroom lab', () => {
     expect(screen.queryByText('x = h')).not.toBeInTheDocument();
 
     // Transform custom function -> shows g(x) = a f(...) + k, algebraic bridge, expanded form, and discrete base f(x) line
+    openInspectorTab('transform');
     fireEvent.click(screen.getByTestId('toggle-advanced-mode'));
     setParamViaBadge('a', '2');
     setParamViaBadge('b', '2');
@@ -444,6 +473,7 @@ describe('App V2 Classroom lab', () => {
     expect(expandedEqImg.getAttribute('aria-label')).toContain('6');
 
     // Switch to piecewise editor and apply jump preset
+    openInspectorTab('function');
     fireEvent.click(screen.getByTestId('custom-mode-piecewise'));
     fireEvent.click(screen.getByTestId('custom-preset-piecewise-jump'));
     expect((screen.getByTestId('piecewise-expr-0') as HTMLInputElement).value).toBe('x^2');
@@ -458,15 +488,16 @@ describe('App V2 Classroom lab', () => {
     window.history.replaceState(null, '', '/?fn=custom&expr=x%5E3%20-%203x');
     render(<App />);
 
+    expect(screen.getByRole('img', { name: 'g(x) = x^3 - 3x' })).toBeInTheDocument();
+    openInspectorTab('function');
     expect(screen.getByTestId('fn-category-custom')).toHaveAttribute('aria-pressed', 'true');
     expect((screen.getByTestId('custom-expr-input') as HTMLInputElement).value).toBe('x^3 - 3x');
-    expect(screen.getByRole('img', { name: 'g(x) = x^3 - 3x' })).toBeInTheDocument();
   });
 
   it('supports hybrid quick bar and floating GeoGebra-style keypad dock for expressions and conditions', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByTestId('fn-category-custom'));
+    selectCategory('custom');
     const input = screen.getByTestId('custom-expr-input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'x' } });
 
@@ -504,7 +535,7 @@ describe('App V2 Classroom lab', () => {
   it('detects a base family transform and loads it into sliders in expanded form', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByTestId('fn-category-custom'));
+    selectCategory('custom');
     const input = screen.getByTestId('custom-expr-input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '-2*sqrt(4 - 2x) + 3' } });
 
@@ -513,19 +544,23 @@ describe('App V2 Classroom lab', () => {
 
     fireEvent.click(screen.getByTestId('btn-apply-detected-family'));
 
-    expect(screen.getByRole('tab', { name: 'Raíz cuadrada' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('inspector-tab-transform')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('active-fn-name')).toHaveTextContent('Raíz cuadrada');
     expect(screen.getByTestId('param-badge-a')).toHaveTextContent('-2.0');
     expect(screen.getByTestId('param-badge-b')).toHaveTextContent('-2.0');
     expect(screen.getByTestId('param-badge-c')).toHaveTextContent('4.0');
     expect(screen.getByTestId('param-badge-k')).toHaveTextContent('3.0');
     expect(screen.getByTestId('form-expanded')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('algebraic-bridge')).toBeInTheDocument();
+
+    openInspectorTab('function');
+    expect(screen.getByRole('tab', { name: 'Raíz cuadrada' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('preserves trailing spaces and empty rows while editing piecewise branches', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByTestId('fn-category-custom'));
+    selectCategory('custom');
     fireEvent.click(screen.getByTestId('custom-mode-piecewise'));
     fireEvent.click(screen.getByTestId('custom-preset-piecewise-jump'));
 
@@ -539,5 +574,57 @@ describe('App V2 Classroom lab', () => {
     fireEvent.change(cond1, { target: { value: '' } });
     expect(screen.getByTestId('piecewise-expr-1')).toBeInTheDocument();
     expect(screen.getByTestId('piecewise-cond-1')).toBeInTheDocument();
+  });
+
+  it('navigates the 3-tab inspector flow with buttons, keyboard, and clears witness highlight', () => {
+    render(<App />);
+
+    const tabTransform = screen.getByTestId('inspector-tab-transform');
+    const tabFunction = screen.getByTestId('inspector-tab-function');
+    const tabAnalysis = screen.getByTestId('inspector-tab-analysis');
+
+    expect(tabTransform).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('active-fn-summary')).toBeInTheDocument();
+    expect(screen.getByTestId('param-badge-a')).toBeInTheDocument();
+    expect(screen.getByTestId('domain-range-card')).toBeInTheDocument();
+    expect(screen.queryByTestId('custom-function-editor')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('witness-points-table')).not.toBeInTheDocument();
+
+    // Edit/Change button jumps to Función, CTA returns to Transformar
+    fireEvent.click(screen.getByTestId('btn-edit-function'));
+    expect(tabFunction).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId('btn-go-transform')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('btn-go-transform'));
+    expect(tabTransform).toHaveAttribute('aria-selected', 'true');
+
+    // Keyboard navigation with wrap-around, Home, and End
+    tabTransform.focus();
+    fireEvent.keyDown(tabTransform, { key: 'ArrowRight' });
+    expect(tabFunction).toHaveAttribute('aria-selected', 'true');
+    expect(tabFunction).toHaveFocus();
+
+    fireEvent.keyDown(tabFunction, { key: 'ArrowRight' });
+    expect(tabAnalysis).toHaveAttribute('aria-selected', 'true');
+    expect(tabAnalysis).toHaveFocus();
+
+    fireEvent.keyDown(tabAnalysis, { key: 'ArrowRight' });
+    expect(tabTransform).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(tabTransform, { key: 'ArrowLeft' });
+    expect(tabAnalysis).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(tabAnalysis, { key: 'Home' });
+    expect(tabTransform).toHaveAttribute('aria-selected', 'true');
+
+    fireEvent.keyDown(tabTransform, { key: 'End' });
+    expect(tabAnalysis).toHaveAttribute('aria-selected', 'true');
+
+    // Hovering a witness row highlights on plane; switching away clears highlight
+    fireEvent.mouseEnter(screen.getByTestId('witness-row-0'));
+    expect(screen.getByTestId('witness-highlight')).toBeInTheDocument();
+
+    openInspectorTab('transform');
+    expect(screen.queryByTestId('witness-highlight')).not.toBeInTheDocument();
   });
 });
